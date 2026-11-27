@@ -151,7 +151,6 @@ extern uint32_t lastMqttTry;
 // ---------------------------------------------------------
 extern uint32_t wifiLastAttempt;
 extern uint32_t wifiOfflineSince;
-extern bool WIFI_SLEEP;
 
 // ---------------------------------------------------------
 // OTA state

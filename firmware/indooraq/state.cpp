@@ -56,7 +56,6 @@ uint32_t lastMqttTry = 0;
 // ---------------------------------------------------------
 uint32_t wifiLastAttempt = 0;
 uint32_t wifiOfflineSince = 0;
-bool WIFI_SLEEP = true;
 
 // ---------------------------------------------------------
 // OTA state

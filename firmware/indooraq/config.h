@@ -68,6 +68,7 @@ constexpr gpio_num_t PIN_I2C_SCL = GPIO_NUM_6;
 // WiFi settings
 // ======================
 constexpr wifi_power_t WIFI_POWER = WIFI_POWER_8_5dBm;
+constexpr bool WIFI_SLEEP = true;
 
 // ======================
 // WiFi watchdog timing
