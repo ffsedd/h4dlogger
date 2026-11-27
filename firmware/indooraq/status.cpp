@@ -1,6 +1,8 @@
 #include "status.h"
 #include "config.h"
 #include "state.h"
+#include "leds.h"
+#include "motion.h"
 
 void print_sysinfo()
 {
@@ -36,6 +38,8 @@ void print_sysinfo()
 String jsonData()
 {
   char buf[1600];
+  uint32_t am312Edges, am312Highs;
+  am312InterruptCounts(am312Edges, am312Highs);
 
   snprintf(buf, sizeof(buf),
            "{"
@@ -46,7 +50,10 @@ String jsonData()
            "\"temp_grad\":%.3f,\"hum_grad\":%.3f,"
            "\"co2\":%.0f,\"co2_smooth\":%.0f,\"co2_grad\":%.3f,"
            "\"co2_thresholds\":{\"good\":%.1f,\"elevated\":%.1f,\"high\":%.1f,\"ventilate\":%.1f},"
-           "\"ld1020_motion\":%d,\"am312_motion\":%d,"
+           "\"ld1020_motion\":%d,\"am312_motion\":%d,\"am312_gpio\":%d,"
+           "\"am312_interrupts\":%lu,\"am312_interrupts_high\":%lu,"
+           "\"gpio\":{\"am312_input\":%s,\"ld1020_input\":%s,"
+           "\"led_red_pwm\":%lu,\"led_yellow_pwm\":%lu,\"led_green_pwm\":%lu,\"onboard_led_on\":%s},"
            "\"wifi_rssi\":%d,\"wifi_ch\":%d,\"wifi_bssid\":\"%s\","
            "\"cpu_temp\":%.2f,"
            "\"cpu_freq\":%d,"
@@ -64,6 +71,14 @@ String jsonData()
            CO2_GOOD, CO2_ELEVATED, CO2_HIGH, CO2_VENTILATE,
            ld1020.motion ? 1 : 0,
            am312.motion ? 1 : 0,
+           digitalRead(PIN_AM312),
+           (unsigned long)am312Edges, (unsigned long)am312Highs,
+           am312.present ? (digitalRead(PIN_AM312) ? "1" : "0") : "null",
+           ld1020.present ? (digitalRead(PIN_LD1020) ? "1" : "0") : "null",
+           (unsigned long)ledcRead(PIN_LED_R),
+           (unsigned long)ledcRead(PIN_LED_Y),
+           (unsigned long)ledcRead(PIN_LED_G),
+           onboardLedIsOn() ? "true" : "false",
            WiFi.RSSI(),
            WiFi.channel(),
            WiFi.BSSIDstr().c_str(),

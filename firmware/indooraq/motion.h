@@ -12,6 +12,9 @@
 void setup_LD1020();
 void setup_AM312();
 
+// Interrupt totals since boot; highs count callbacks that read the input high.
+void am312InterruptCounts(uint32_t &edges, uint32_t &highs);
+
 // Drains the ISR-captured pin state and folds the elapsed time into the
 // duty-cycle aggregators. Called once per loop() iteration (NOT gated by
 // SAMPLE_INTERVAL) from indooraq.ino, so motion timing/duty-cycle

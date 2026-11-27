@@ -17,6 +17,8 @@
 static portMUX_TYPE am312Mux = portMUX_INITIALIZER_UNLOCKED;
 static volatile bool am312_isrMotion = false;
 static volatile uint32_t am312_lastEdgeTs = 0;
+static volatile uint32_t am312EdgeCount = 0;
+static volatile uint32_t am312HighCount = 0;
 
 static portMUX_TYPE ld1020Mux = portMUX_INITIALIZER_UNLOCKED;
 static volatile bool ld1020_isrMotion = false;
@@ -26,6 +28,8 @@ static void IRAM_ATTR isr_am312()
 {
   portENTER_CRITICAL_ISR(&am312Mux);
   am312_isrMotion = digitalRead(PIN_AM312);
+  am312EdgeCount++;
+  if (am312_isrMotion) am312HighCount++;
   am312_lastEdgeTs = millis();
   portEXIT_CRITICAL_ISR(&am312Mux);
 }
@@ -36,6 +40,14 @@ static void IRAM_ATTR isr_ld1020()
   ld1020_isrMotion = digitalRead(PIN_LD1020);
   ld1020_lastEdgeTs = millis();
   portEXIT_CRITICAL_ISR(&ld1020Mux);
+}
+
+void am312InterruptCounts(uint32_t &edges, uint32_t &highs)
+{
+  portENTER_CRITICAL(&am312Mux);
+  edges = am312EdgeCount;
+  highs = am312HighCount;
+  portEXIT_CRITICAL(&am312Mux);
 }
 
 void setup_LD1020()

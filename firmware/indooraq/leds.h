@@ -22,6 +22,7 @@ void led_start_ntp_success_sequence();
 ////////////////////////////////////////////////////////////
 
 void setupOnboardLED();
+bool onboardLedIsOn();
 
 // Non-blocking, called every loop() iteration alongside updateLED().
 // Repeatedly blinks a 4-bit code: bit 0 and bit 3 are always 1

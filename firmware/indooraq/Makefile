@@ -46,8 +46,9 @@ LIBRARIES := \
 # ------------------------------------------------------------------
 
 IP_playroom := 10.11.12.190
-IP_bedroom  := 10.11.12.181
+IP_bedroom  := 10.11.12.168
 IP_kitchen  := 10.11.12.208
+IP_lab  := 10.11.12.201
 
 DEVICES := $(sort $(patsubst IP_%,%,$(filter IP_%,$(.VARIABLES))))
 

@@ -30,6 +30,10 @@ static WifiSelection find_best_wifi()
 
   int n = WiFi.scanNetworks();
 
+  // The scan starts the WiFi station; apply power after the radio is ready.
+  if (!WiFi.setTxPower(WIFI_POWER))
+    Serial.println("[WiFi] failed to set transmit power");
+
   for (int i = 0; i < n; i++)
   {
     String ssid = WiFi.SSID(i);

@@ -318,13 +318,13 @@ enum class SysCode : uint8_t
 };
 
 static const bool onboardCodeBits[4][4] = {
-    {1, 0, 0, 1}, // 9 = OK
-    {1, 0, 1, 1}, // 11 = WIFI_DOWN
-    {1, 1, 0, 1}, // 13 = MQTT_DOWN
-    {1, 1, 1, 1}, // 15 = OTHER
+    {1, 0, 0, 0}, // OK
+    {1, 1, 1, 1}, // WIFI_DOWN
+    {1, 0, 1, 1}, // MQTT_DOWN
+    {1, 0, 0, 1}, // OTHER
 };
 
-static constexpr uint32_t OB_BIT_SLOT_MS = 250;  // 4 bits × 250 ms = 1 s
+static constexpr uint32_t OB_BIT_SLOT_MS = 200;  // 4 bits × 200 ms = .8 s
 static constexpr uint32_t OB_GAP_MS = 4000;       // then wait 4 s before repeating
 
 static uint8_t obBitIndex = 0;
@@ -332,8 +332,16 @@ static bool obInGap = false;
 static uint32_t obPhaseStart = 0;
 static SysCode obActiveCode = SysCode::OK;
 
+static bool onboardLedOn = false;
+
+bool onboardLedIsOn()
+{
+  return onboardLedOn;
+}
+
 static inline void onboardWrite(bool on)
 {
+  onboardLedOn = on;
   digitalWrite(PIN_ONBOARD_LED, on ? LOW : HIGH); // active-LOW
 }
 

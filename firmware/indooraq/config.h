@@ -1,5 +1,6 @@
 #pragma once
 #include <Arduino.h>
+#include <WiFi.h>
 
 ////////////////////////////////////////////////////////////
 // CONFIG
@@ -62,6 +63,11 @@ constexpr gpio_num_t PIN_I2C_SCL = GPIO_NUM_6;
 #define LOG_MOTION_EVENTS 0
 #define LOG_MQTT_EVENTS 0
 #define LOG_LED_EVENTS 0
+
+// ======================
+// WiFi settings
+// ======================
+constexpr wifi_power_t WIFI_POWER = WIFI_POWER_8_5dBm;
 
 // ======================
 // WiFi watchdog timing

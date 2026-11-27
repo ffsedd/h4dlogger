@@ -65,7 +65,9 @@ def plot_dashboard(
                 if resample:
                     grad_series = grad_series.resample(resample).mean()
                 grad_smooth = (
-                    grad_series.rolling(roll_window).mean() if roll_window else grad_series
+                    grad_series.rolling(roll_window).mean()
+                    if roll_window
+                    else grad_series
                 )
 
                 ax2 = ax.twinx()
@@ -101,7 +103,9 @@ def plot_dashboard(
         if resample:
             series = series.resample(resample).mean()
 
-        ax.plot(series.index, series.astype(float).to_numpy(), color=color, lw=1, alpha=0.4)
+        ax.plot(
+            series.index, series.astype(float).to_numpy(), color=color, lw=1, alpha=0.4
+        )
         ax.set_title(label)
         ax.grid(True, ls="--", alpha=0.5)
         ax.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M"))

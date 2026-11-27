@@ -63,7 +63,9 @@ class SensorLog:
         pd.DataFrame
             Columns: ts (UTC datetime), sensor, unit, value
         """
-        df = pd.DataFrame(self.rows(), columns=["ts", "device", "sensor", "metric", "value"])
+        df = pd.DataFrame(
+            self.rows(), columns=["ts", "device", "sensor", "metric", "value"]
+        )
         if df.empty:
             return df
 
