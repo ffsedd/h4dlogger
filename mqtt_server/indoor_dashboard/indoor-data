@@ -1,0 +1,26 @@
+#!/bin/sh
+# Fixed destinations only: no user-supplied hostnames or paths.
+config=${H4DLOGGER_DEVICES_FILE:-/etc/h4dlogger-devices.conf}
+case "${QUERY_STRING:-}" in
+  room=playroom|room=bedroom|room=kitchen) ;;
+  *) printf 'Status: 400 Bad Request\r\nContent-Type: application/json\r\nCache-Control: no-store\r\n\r\n{"error":"unknown room"}\n'; exit 0 ;;
+esac
+if [ ! -r "$config" ]; then
+  printf 'Status: 503 Service Unavailable\r\nContent-Type: application/json\r\nCache-Control: no-store\r\n\r\n{"error":"device configuration unavailable"}\n'
+  exit 0
+fi
+# The configuration is installed by the administrator, not supplied by the request.
+. "$config"
+case "$QUERY_STRING" in
+  room=playroom) address=${IP_playroom:-} ;;
+  room=bedroom)  address=${IP_bedroom:-} ;;
+  room=kitchen)  address=${IP_kitchen:-} ;;
+esac
+case "$address" in
+  ''|*[!0-9.]*) printf 'Status: 503 Service Unavailable\r\nContent-Type: application/json\r\nCache-Control: no-store\r\n\r\n{"error":"invalid device address"}\n'; exit 0 ;;
+esac
+if data=$(uclient-fetch -q -T 3 -O - "http://$address/data" 2>/dev/null); then
+  printf 'Content-Type: application/json\r\nCache-Control: no-store\r\nX-Logger-IP: %s\r\n\r\n%s\n' "$address" "$data"
+else
+  printf 'Status: 502 Bad Gateway\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nX-Logger-IP: %s\r\n\r\n{"error":"logger unavailable"}\n' "$address"
+fi

@@ -45,10 +45,9 @@ LIBRARIES := \
 # Device profiles
 # ------------------------------------------------------------------
 
-IP_playroom := 10.11.12.190
-IP_bedroom  := 10.11.12.168
-IP_kitchen  := 10.11.12.208
-IP_lab  := 10.11.12.201
+DEVICES_FILE := devices.conf
+include $(DEVICES_FILE)
+ROUTER ?= root@10.11.12.1
 
 DEVICES := $(sort $(patsubst IP_%,%,$(filter IP_%,$(.VARIABLES))))
 
@@ -69,7 +68,7 @@ SHELL := /bin/bash
 .NOTPARALLEL:
 
 .PHONY: interactive setup check-cli check-device config compile \
-        upload flash monitor ota devices ls info clean help FORCE
+        upload flash monitor ota devices sync-devices ls info clean help FORCE
 
 # ------------------------------------------------------------------
 # Environment setup
@@ -205,6 +204,10 @@ devices:
 	@printf '%-16s %s\n' "----------------" "---------------"
 	@$(foreach dev,$(DEVICES), \
 		printf '%-16s %s\n' "$(dev)" "$(IP_$(dev))";)
+
+# Update the router dashboard's runtime copy of the shared device list.
+sync-devices:
+	@../../mqtt_server/indoor_dashboard/sync-devices.sh "$(DEVICES_FILE)" "$(ROUTER)"
 
 # ------------------------------------------------------------------
 # Configuration header
@@ -343,6 +346,7 @@ help:
 	@echo "Utilities:"
 	@echo "  make monitor             Open serial monitor"
 	@echo "  make devices             List device profiles"
+	@echo "  make sync-devices        Sync device IPs to the router dashboard"
 	@echo "  make ls                  List connected boards"
 	@echo "  make info                Show Arduino environment"
 	@echo "  make clean               Remove generated files"
