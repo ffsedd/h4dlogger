@@ -1,8 +1,8 @@
 void startWeb()
 {
-    server.on("/", HTTP_GET, [](AsyncWebServerRequest *req)
+    server.on("/", HTTP_GET, []()
     {
-        const char page[] PROGMEM = R"rawliteral(
+        static const char page[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
 <html>
 <head>
@@ -21,9 +21,6 @@ canvas { width:100%; }
 #banner { display:none; background:#5a1a1a; color:#ffb3b3; padding:8px 12px; border-radius:8px; margin-bottom:10px; font-size:14px; }
 #banner.show { display:block; }
 .stat .v { font-weight:600; }
-.v-ok   { color:#4caf50; }
-.v-warn { color:#e0c341; }
-.v-bad  { color:#e05a3d; }
 </style>
 </head>
 
@@ -33,15 +30,6 @@ canvas { width:100%; }
 
 <div id="banner"></div>
 
-<div class="card sys">
-<b>System info</b><br>
-Device: <span id="device_id">--</span><br>
-SSID: <span id="wifi_ssid">--</span><br>
-CPU freq: <span id="cpu_freq">--</span> MHz<br>
-CPU temp: <span id="cpu_temp">--</span> °C<br>
-<div id="sys"></div>
-</div>
-
 <div class="grid">
   <div class="card"><div class="stat">CO2: <span id="co2_val" class="v">--</span> ppm</div><canvas id="co2Chart" height="180"></canvas></div>
   <div class="card"><div class="stat">Temp: <span id="temp_val">--</span> °C</div><canvas id="tempChart" height="180"></canvas></div>
@@ -50,6 +38,20 @@ CPU temp: <span id="cpu_temp">--</span> °C<br>
   <div class="card"><div class="stat">Light: <span id="lux_val">--</span> lx</div><canvas id="luxChart" height="180"></canvas></div>
   <div class="card"><div class="stat">LD1020 Motion: <span id="ld1020_val">--</span></div><canvas id="ld1020Chart" height="180"></canvas></div>
   <div class="card"><div class="stat">AM312 Motion: <span id="am312_val">--</span></div><canvas id="am312Chart" height="180"></canvas></div>
+  <div class="card"><div class="stat">WiFi RSSI: <span id="rssi_val">--</span> dBm</div><canvas id="rssiChart" height="180"></canvas></div>
+  <div class="card"><div class="stat">CPU temp: <span id="cpu_temp_chart_val">--</span> °C</div><canvas id="cpuTempChart" height="180"></canvas></div>
+  <div class="card"><div class="stat">Free heap: <span id="heap_val">--</span> KiB</div><canvas id="heapChart" height="180"></canvas></div>
+</div>
+
+<div class="card sys">
+<b>System info</b><br>
+Device: <span id="device_id">--</span><br>
+SSID: <span id="wifi_ssid">--</span><br>
+Access point BSSID: <span id="wifi_bssid">--</span><br>
+WiFi channel: <span id="wifi_channel">--</span><br>
+CPU freq: <span id="cpu_freq">--</span> MHz<br>
+CPU temp: <span id="cpu_temp">--</span> °C<br>
+<div id="sys"></div>
 </div>
 
 <script>
@@ -64,10 +66,15 @@ const am312El = document.getElementById("am312_val");
 
 const deviceEl = document.getElementById("device_id");
 const ssidEl = document.getElementById("wifi_ssid");
+const bssidEl = document.getElementById("wifi_bssid");
+const channelEl = document.getElementById("wifi_channel");
 const sysEl = document.getElementById("sys");
 
 const cpuFreqEl = document.getElementById("cpu_freq");
 const cpuTempEl = document.getElementById("cpu_temp");
+const rssiEl = document.getElementById("rssi_val");
+const cpuTempChartEl = document.getElementById("cpu_temp_chart_val");
+const heapEl = document.getElementById("heap_val");
 
 const bannerEl = document.getElementById("banner");
 
@@ -80,11 +87,15 @@ const PER_MINUTE = 60;
 const STALE_AFTER_MISSES = 2;
 let consecutiveMisses = 0;
 
-// Same breakpoints as the device's status LED (see leds.cpp / updateLED())
-function co2Class(ppm){
-    if (ppm < 1000) return "v-ok";
-    if (ppm < 1600) return "v-warn";
-    return "v-bad";
+// Follow the LED's green-to-yellow and yellow-to-red transitions.
+function co2Color(ppm, thresholds){
+    const green = [76, 175, 80], yellow = [224, 195, 65], red = [224, 90, 61];
+    const mix = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`;
+    if (ppm < thresholds.good) return mix(green, green, 0);
+    if (ppm < thresholds.elevated) return mix(green, yellow, (ppm - thresholds.good) / (thresholds.elevated - thresholds.good));
+    if (ppm < thresholds.high) return mix(yellow, yellow, 0);
+    if (ppm < thresholds.ventilate) return mix(yellow, red, (ppm - thresholds.high) / (thresholds.ventilate - thresholds.high));
+    return mix(red, red, 0);
 }
 
 function showBanner(msg){
@@ -142,6 +153,25 @@ function pushSub(chart,value,grad){
     chart.update("none");
 }
 
+// System metrics use a single auto-scaled axis.
+function systemPlot(id, color){
+    return new Chart(document.getElementById(id), {
+        type:"line",
+        data:{labels:[], datasets:[{data:[], borderColor:color, borderWidth:1.6, pointRadius:0, tension:0.15}]},
+        options:{responsive:false, animation:false, plugins:{legend:{display:false}}, scales:{x:{display:false}}}
+    });
+}
+
+function pushSystem(chart, value){
+    chart.data.labels.push("");
+    chart.data.datasets[0].data.push(value);
+    if (chart.data.labels.length > MAX_POINTS){
+        chart.data.labels.shift();
+        chart.data.datasets[0].data.shift();
+    }
+    chart.update("none");
+}
+
 // charts
 const tempChart = subplot("tempChart","#f00",10,30,20,-1,1,0);
 const humChart = subplot("humChart","#09f",20,80,50,-2,2,0);
@@ -150,6 +180,9 @@ const luxChart = subplot("luxChart","#fff",0,500,100,0,0,0);
 const co2Chart = subplot("co2Chart","#0f0",400,2000,1000,-150,50,0);
 const ld1020Chart = subplot("ld1020Chart","#fa0",0,1,0,0,0,0);
 const am312Chart = subplot("am312Chart","#f0f",0,1,0,0,0,0);
+const rssiChart = systemPlot("rssiChart", "#6cf");
+const cpuTempChart = systemPlot("cpuTempChart", "#f85");
+const heapChart = systemPlot("heapChart", "#a9f");
 
 async function update(){
     let j;
@@ -170,12 +203,17 @@ async function update(){
 
     deviceEl.innerText = j.device;
     ssidEl.innerText = j.ssid;
+    bssidEl.innerText = j.wifi_bssid;
+    channelEl.innerText = j.wifi_ch;
 
     cpuFreqEl.innerText = j.cpu_freq;
     cpuTempEl.innerText = j.cpu_temp.toFixed(1);
+    rssiEl.innerText = j.wifi_rssi;
+    cpuTempChartEl.innerText = j.cpu_temp.toFixed(1);
+    heapEl.innerText = (j.heap / 1024).toFixed(1);
 
     co2El.innerText = j.co2.toFixed(0);
-    co2El.className = "v " + co2Class(j.co2);
+    co2El.style.color = co2Color(j.co2_smooth, j.co2_thresholds);
 
     tempEl.innerText = j.temp.toFixed(2);
     humEl.innerText = j.hum.toFixed(2);
@@ -192,6 +230,9 @@ async function update(){
     pushSub(co2Chart,j.co2,j.co2_grad*PER_MINUTE);
     pushSub(ld1020Chart,j.ld1020_motion?1:0,0);
     pushSub(am312Chart,j.am312_motion?1:0,0);
+    pushSystem(rssiChart,j.wifi_rssi);
+    pushSystem(cpuTempChart,j.cpu_temp);
+    pushSystem(heapChart,j.heap / 1024);
 
     sysEl.innerHTML =
         "WiFi RSSI: "+j.wifi_rssi+" dBm<br>"+
@@ -209,12 +250,12 @@ update();
 </html>
 )rawliteral";
 
-        req->send_P(200, "text/html", page);
+        server.send_P(200, "text/html", page);
     });
 
-    server.on("/data", HTTP_GET, [](AsyncWebServerRequest *req)
+    server.on("/data", HTTP_GET, []()
     {
-        req->send(200, "application/json", jsonData());
+        server.send(200, "application/json", jsonData());
     });
 
     server.begin();

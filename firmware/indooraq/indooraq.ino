@@ -13,7 +13,7 @@
 //   mqtt.h/.cpp - MQTT connect + CSV publish
 //   ota.h/.cpp  - ArduinoOTA setup
 //   status.h/.cpp - system info printout + /data JSON for the web UI
-//   web.ino     - AsyncWebServer routes (dashboard HTML + /data)
+//   web.ino     - WebServer routes (dashboard HTML + /data)
 
 // Kept from the original sketch even though nothing here uses them yet —
 // harmless to include, and one less thing to rediscover if a future
@@ -154,6 +154,7 @@ void setup()
 void loop()
 {
   ArduinoOTA.handle();
+  server.handleClient();
 
   uint32_t now = millis();
 

@@ -14,12 +14,19 @@
 // WIFI
 ////////////////////////////////////////////////////////////
 
-int find_best_wifi()
+struct WifiSelection
+{
+  int index = -1;
+  int rssi = -1000;
+  int32_t channel = 0;
+  uint8_t bssid[6] = {};
+};
+
+static WifiSelection find_best_wifi()
 {
   WiFi.mode(WIFI_STA);
 
-  int bestRSSI = -1000;
-  int bestIndex = -1;
+  WifiSelection best;
 
   int n = WiFi.scanNetworks();
 
@@ -30,10 +37,12 @@ int find_best_wifi()
 
     for (int j = 0; j < (int)(sizeof(wifihotspots) / sizeof(wifihotspots[0])); j++)
     {
-      if (ssid == wifihotspots[j].ssid && rssi > bestRSSI)
+      if (ssid == wifihotspots[j].ssid && rssi > best.rssi)
       {
-        bestRSSI = rssi;
-        bestIndex = j;
+        best.rssi = rssi;
+        best.index = j;
+        best.channel = WiFi.channel(i);
+        WiFi.BSSID(i, best.bssid);
       }
     }
   }
@@ -41,7 +50,7 @@ int find_best_wifi()
   WiFi.scanDelete(); // critical
   delay(200);
 
-  return bestIndex;
+  return best;
 }
 
 const char *wifi_status_str(wl_status_t s)
@@ -69,9 +78,9 @@ const char *wifi_status_str(wl_status_t s)
 
 bool connect_best_wifi(unsigned long timeout)
 {
-  int idx = find_best_wifi();
+  WifiSelection best = find_best_wifi();
 
-  if (idx == -1)
+  if (best.index == -1)
   {
     Serial.println("No known network found");
     return false;
@@ -80,9 +89,14 @@ bool connect_best_wifi(unsigned long timeout)
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(WIFI_SLEEP);
 
-  Serial.printf("Connecting to %s\n", wifihotspots[idx].ssid);
+  Serial.printf("Connecting to %s AP %02X:%02X:%02X:%02X:%02X:%02X (channel %ld, RSSI %d dBm)\n",
+                wifihotspots[best.index].ssid,
+                best.bssid[0], best.bssid[1], best.bssid[2],
+                best.bssid[3], best.bssid[4], best.bssid[5],
+                (long)best.channel, best.rssi);
 
-  WiFi.begin(wifihotspots[idx].ssid, wifihotspots[idx].password);
+  WiFi.begin(wifihotspots[best.index].ssid, wifihotspots[best.index].password,
+             best.channel, best.bssid);
 
   return true;
 }

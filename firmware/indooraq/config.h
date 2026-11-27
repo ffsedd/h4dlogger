@@ -72,10 +72,10 @@ constexpr uint32_t WIFI_REBOOT_MS = 3600000; // 1 h
 
 
 // CO2 LED thresholds [ppm]
-constexpr float CO2_EXCELLENT = 600.0f;
-constexpr float CO2_GOOD = 800.0f;
-constexpr float CO2_ELEVATED = 1000.0f;
-constexpr float CO2_HIGH = 1200.0f;
-constexpr float CO2_VENTILATE = 1500.0f;
-constexpr float CO2_SLOW_BLINK = 1800.0f;
-constexpr float CO2_FAST_BLINK = 2000.0f;
+constexpr float CO2_EXCELLENT  = 600.0f;  // Below this: green heartbeat
+constexpr float CO2_GOOD       = 1000.0f;  // From here: green → yellow
+constexpr float CO2_ELEVATED   = 1200.0f; // From here: solid yellow
+constexpr float CO2_HIGH       = 1400.0f; // From here: yellow → red
+constexpr float CO2_VENTILATE  = 1600.0f; // From here: solid red
+constexpr float CO2_SLOW_BLINK = 2000.0f; // From here: slow red blink
+constexpr float CO2_FAST_BLINK = 2500.0f; // From here: fast red blink

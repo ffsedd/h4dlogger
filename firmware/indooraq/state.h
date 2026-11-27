@@ -3,7 +3,7 @@
 #include <WiFi.h>
 #include <Wire.h>
 #include <PubSubClient.h>
-#include <ESPAsyncWebServer.h>
+#include <WebServer.h>
 #include <Adafruit_SHT4x.h>
 #include <Adafruit_BMP280.h>
 #include <Adafruit_TSL2591.h>
@@ -19,7 +19,7 @@
 // ---------------------------------------------------------
 // Hardware handles
 // ---------------------------------------------------------
-extern AsyncWebServer server;
+extern WebServer server;
 extern WiFiClient wifiClient;
 extern PubSubClient mqtt;
 

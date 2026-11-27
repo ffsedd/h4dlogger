@@ -3,7 +3,7 @@
 // ---------------------------------------------------------
 // Hardware handles
 // ---------------------------------------------------------
-AsyncWebServer server(80);
+WebServer server(80);
 WiFiClient wifiClient;
 PubSubClient mqtt(wifiClient);
 

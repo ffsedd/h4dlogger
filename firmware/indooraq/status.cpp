@@ -45,8 +45,9 @@ String jsonData()
            "\"temp_smooth\":%.2f,\"hum_smooth\":%.2f,"
            "\"temp_grad\":%.3f,\"hum_grad\":%.3f,"
            "\"co2\":%.0f,\"co2_smooth\":%.0f,\"co2_grad\":%.3f,"
+           "\"co2_thresholds\":{\"good\":%.1f,\"elevated\":%.1f,\"high\":%.1f,\"ventilate\":%.1f},"
            "\"ld1020_motion\":%d,\"am312_motion\":%d,"
-           "\"wifi_rssi\":%d,\"wifi_ch\":%d,"
+           "\"wifi_rssi\":%d,\"wifi_ch\":%d,\"wifi_bssid\":\"%s\","
            "\"cpu_temp\":%.2f,"
            "\"cpu_freq\":%d,"
            "\"heap\":%u,\"heap_min\":%u,"
@@ -60,10 +61,12 @@ String jsonData()
            safe(tempSmooth), safe(humSmooth),
            safe(tempGrad), safe(humGrad),
            safe(co2), safe(co2Smooth), safe(co2Grad),
+           CO2_GOOD, CO2_ELEVATED, CO2_HIGH, CO2_VENTILATE,
            ld1020.motion ? 1 : 0,
            am312.motion ? 1 : 0,
            WiFi.RSSI(),
            WiFi.channel(),
+           WiFi.BSSIDstr().c_str(),
            safe(cpuTemp),
            ESP.getCpuFreqMHz(),
            ESP.getFreeHeap(),
