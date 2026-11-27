@@ -20,7 +20,7 @@ const METRICS = [
 const DEFAULT_HIDDEN_CHARTS = new Set(['pres','lux','ld1020_motion','wifi_rssi','cpu_temp','heap']);
 const INTERVAL = 10000;
 const MAX_HISTORY = 60 * 60 * 1000;
-const state = Object.fromEntries(ROOMS.map(room => [room.id, {history:[], data:null, lastSeen:null, online:false, pending:false, visible:true}]));
+const state = Object.fromEntries(ROOMS.map(room => [room.id, {history:[], data:null, lastSeen:null, online:false, pending:false, visible:true, address:null}]));
 const cards = {};
 const plots = {};
 const format = (value, digits=0) => typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : '—';
@@ -129,6 +129,20 @@ function updateCard(room) {
   card.style.setProperty('--sensor-background', current.online ? co2Background(metricValue(data, {key:'co2_smooth'}), data?.co2_thresholds) : '');
 }
 
+// Sort numerically by IPv4 octets; unconfigured rooms stay after known addresses.
+function sortSensorCards() {
+  const root = document.getElementById('rooms');
+  const ordered = [...ROOMS].sort((a,b) => {
+    const left = state[a.id].address, right = state[b.id].address;
+    if (!left || !right) return left ? -1 : right ? 1 : 0;
+    const l = left.split('.').map(Number), r = right.split('.').map(Number);
+    for (let i=0; i<4; i++) if (l[i] !== r[i]) return l[i]-r[i];
+    return 0;
+  });
+  if (ordered.some((room,i) => root.children[i] !== cards[room.id]))
+    for (const room of ordered) root.appendChild(cards[room.id]);
+}
+
 async function poll(room) {
   const current = state[room.id];
   if (current.pending) return;
@@ -141,6 +155,7 @@ async function poll(room) {
     if (address && /^(?:\d{1,3}\.){3}\d{1,3}$/.test(address) && address.split('.').every(part => Number(part) <= 255)) {
       const link = cards[room.id].querySelector('.sensor-address');
       link.textContent = address; link.href = `http://${address}/`; link.hidden = false;
+      if (current.address !== address) { current.address = address; sortSensorCards(); }
     }
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
