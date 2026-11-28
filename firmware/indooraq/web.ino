@@ -49,6 +49,7 @@ Device: <span id="device_id">--</span><br>
 SSID: <span id="wifi_ssid">--</span><br>
 Access point BSSID: <span id="wifi_bssid">--</span><br>
 WiFi channel: <span id="wifi_channel">--</span><br>
+WiFi TX power limit: <span id="wifi_tx_power">--</span> dBm<br>
 CPU freq: <span id="cpu_freq">--</span> MHz<br>
 CPU temp: <span id="cpu_temp">--</span> °C<br>
 <div id="sys"></div>
@@ -68,6 +69,7 @@ const deviceEl = document.getElementById("device_id");
 const ssidEl = document.getElementById("wifi_ssid");
 const bssidEl = document.getElementById("wifi_bssid");
 const channelEl = document.getElementById("wifi_channel");
+const txPowerEl = document.getElementById("wifi_tx_power");
 const sysEl = document.getElementById("sys");
 
 const cpuFreqEl = document.getElementById("cpu_freq");
@@ -205,6 +207,7 @@ async function update(){
     ssidEl.innerText = j.ssid;
     bssidEl.innerText = j.wifi_bssid;
     channelEl.innerText = j.wifi_ch;
+    txPowerEl.innerText = Number.isFinite(j.wifi_tx_power) ? j.wifi_tx_power.toFixed(1) : "--";
 
     cpuFreqEl.innerText = j.cpu_freq;
     cpuTempEl.innerText = j.cpu_temp.toFixed(1);

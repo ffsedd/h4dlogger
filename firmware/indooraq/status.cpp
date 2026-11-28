@@ -3,6 +3,7 @@
 #include "state.h"
 #include "leds.h"
 #include "motion.h"
+#include <esp_wifi.h>
 
 void print_sysinfo()
 {
@@ -40,6 +41,10 @@ String jsonData()
   char buf[1600];
   uint32_t am312Edges, am312Highs;
   am312InterruptCounts(am312Edges, am312Highs);
+  int8_t txPowerQuarterDbm;
+  char txPowerJson[16] = "null";
+  if (esp_wifi_get_max_tx_power(&txPowerQuarterDbm) == ESP_OK)
+    snprintf(txPowerJson, sizeof(txPowerJson), "%.2f", txPowerQuarterDbm / 4.0);
 
   snprintf(buf, sizeof(buf),
            "{"
@@ -54,7 +59,7 @@ String jsonData()
            "\"am312_interrupts\":%lu,\"am312_interrupts_high\":%lu,"
            "\"gpio\":{\"am312_input\":%s,\"ld1020_input\":%s,"
            "\"led_red_pwm\":%lu,\"led_yellow_pwm\":%lu,\"led_green_pwm\":%lu,\"onboard_led_on\":%s},"
-           "\"wifi_rssi\":%d,\"wifi_ch\":%d,\"wifi_bssid\":\"%s\","
+           "\"wifi_rssi\":%d,\"wifi_ch\":%d,\"wifi_bssid\":\"%s\",\"wifi_tx_power\":%s,"
            "\"cpu_temp\":%.2f,"
            "\"cpu_freq\":%d,"
            "\"heap\":%u,\"heap_min\":%u,"
@@ -82,6 +87,7 @@ String jsonData()
            WiFi.RSSI(),
            WiFi.channel(),
            WiFi.BSSIDstr().c_str(),
+           txPowerJson,
            safe(cpuTemp),
            ESP.getCpuFreqMHz(),
            ESP.getFreeHeap(),

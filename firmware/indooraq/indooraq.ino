@@ -99,7 +99,7 @@ void setup()
   bootLog("wifi stack ready");
 
   Serial.println("[BOOT] scanning + connecting to best known AP...");
-  connect_best_wifi();
+  connect_best_wifi(WIFI_POWER_LEVELS[0]);
   bootLog("wifi connect requested");
 
   // ---------- WAIT FOR CONNECTION ----------

@@ -11,7 +11,7 @@ struct WifiHotspots
 // included only by network.cpp (it needs the array's real size for sizeof()).
 
 const char *wifi_status_str(wl_status_t s);
-bool connect_best_wifi(unsigned long timeout = 8000);
+bool connect_best_wifi(wifi_power_t power);
 bool wait_for_wifi(uint32_t timeout_ms = 15000);
 
 void wifi_watchdog();

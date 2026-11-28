@@ -2,6 +2,8 @@
 #include "config.h"
 #include "state.h"
 #include "leds.h" // led_start_ntp_success_sequence()
+#include "wifi_power_retry.h"
+#include <atomic>
 
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -22,7 +24,7 @@ struct WifiSelection
   uint8_t bssid[6] = {};
 };
 
-static WifiSelection find_best_wifi()
+static WifiSelection find_best_wifi(wifi_power_t power)
 {
   WiFi.mode(WIFI_STA);
 
@@ -31,7 +33,8 @@ static WifiSelection find_best_wifi()
   int n = WiFi.scanNetworks();
 
   // The scan starts the WiFi station; apply power after the radio is ready.
-  if (!WiFi.setTxPower(WIFI_POWER))
+  Serial.printf("[WiFi] trying TX power limit %.2f dBm\n", static_cast<int>(power) / 4.0);
+  if (!WiFi.setTxPower(power))
     Serial.println("[WiFi] failed to set transmit power");
 
   for (int i = 0; i < n; i++)
@@ -80,9 +83,9 @@ const char *wifi_status_str(wl_status_t s)
   }
 }
 
-bool connect_best_wifi(unsigned long timeout)
+bool connect_best_wifi(wifi_power_t power)
 {
-  WifiSelection best = find_best_wifi();
+  WifiSelection best = find_best_wifi(power);
 
   if (best.index == -1)
   {
@@ -142,20 +145,27 @@ bool wait_for_wifi(uint32_t timeout_ms)
 ////////////////////////////////////////////////////////////
 
 static TaskHandle_t wifiTaskHandle = nullptr;
-static volatile bool wifiReconnectRequested = false;
-static volatile bool wifiResultReady = false;
-static volatile bool wifiConnectResult = false;
+static std::atomic<bool> wifiReconnectRequested{false};
+static std::atomic<bool> wifiResultReady{false};
+static std::atomic<bool> wifiConnectResult{false};
+static std::atomic<size_t> wifiRequestedIndex{0};
+static std::atomic<size_t> wifiAttemptedIndex{0};
+static WifiPowerRetry wifiPowerRetry(sizeof(WIFI_POWER_LEVELS) / sizeof(WIFI_POWER_LEVELS[0]));
 
 static void wifiTask(void *)
 {
   for (;;)
   {
-    if (wifiReconnectRequested)
+    if (wifiReconnectRequested.exchange(false))
     {
-      wifiReconnectRequested = false;
-      bool ok = connect_best_wifi(8000); // short timeout, same as before
-      wifiConnectResult = ok;
-      wifiResultReady = true;
+      // An automatic reconnect may finish while the task is waiting.
+      if (WiFi.isConnected())
+        continue;
+      const size_t powerIndex = wifiRequestedIndex.load();
+      wifiAttemptedIndex.store(powerIndex);
+      bool ok = connect_best_wifi(WIFI_POWER_LEVELS[powerIndex]);
+      wifiConnectResult.store(ok);
+      wifiResultReady.store(true);
     }
     vTaskDelay(pdMS_TO_TICKS(200));
   }
@@ -180,6 +190,7 @@ void wifi_watchdog()
 
   if (st == WL_CONNECTED)
   {
+    wifiPowerRetry.connected(wifiAttemptedIndex.load());
     wifiOfflineSince = 0;
     return;
   }
@@ -187,18 +198,20 @@ void wifi_watchdog()
   if (wifiOfflineSince == 0)
     wifiOfflineSince = millis();
 
-  if (millis() - wifiLastAttempt > WIFI_RETRY_MS && !wifiReconnectRequested)
+  if (millis() - wifiLastAttempt > WIFI_RETRY_MS && !wifiReconnectRequested.load())
   {
     wifiLastAttempt = millis();
-    Serial.println("[WiFi] reconnect requested (background task)");
-    wifiReconnectRequested = true;
+    const size_t powerIndex = wifiPowerRetry.next();
+    wifiRequestedIndex.store(powerIndex);
+    Serial.printf("[WiFi] reconnect requested, TX power limit %.2f dBm (background task)\n",
+                  static_cast<int>(WIFI_POWER_LEVELS[powerIndex]) / 4.0);
+    wifiReconnectRequested.store(true);
   }
 
-  if (wifiResultReady)
+  if (wifiResultReady.exchange(false))
   {
-    wifiResultReady = false;
     Serial.printf("[WiFi] background reconnect %s\n",
-                   wifiConnectResult ? "issued WiFi.begin() to best known AP" : "found no known AP in range");
+                   wifiConnectResult.load() ? "issued WiFi.begin() to best known AP" : "found no known AP in range");
   }
 
   if (millis() - wifiOfflineSince > WIFI_REBOOT_MS)

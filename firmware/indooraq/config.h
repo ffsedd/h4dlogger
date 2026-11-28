@@ -67,7 +67,13 @@ constexpr gpio_num_t PIN_I2C_SCL = GPIO_NUM_6;
 // ======================
 // WiFi settings
 // ======================
-constexpr wifi_power_t WIFI_POWER = WIFI_POWER_8_5dBm;
+// Start with the known-working setting, then try these limits on failed retries.
+constexpr wifi_power_t WIFI_POWER_LEVELS[] = {
+    WIFI_POWER_8_5dBm, WIFI_POWER_11dBm, WIFI_POWER_13dBm,
+    WIFI_POWER_15dBm, WIFI_POWER_17dBm, WIFI_POWER_18_5dBm,
+    WIFI_POWER_19dBm, WIFI_POWER_19_5dBm, WIFI_POWER_20dBm,
+    WIFI_POWER_20_5dBm, WIFI_POWER_21dBm, WIFI_POWER_7dBm,
+    WIFI_POWER_5dBm, WIFI_POWER_2dBm, WIFI_POWER_MINUS_1dBm};
 constexpr bool WIFI_SLEEP = true;
 
 // ======================
