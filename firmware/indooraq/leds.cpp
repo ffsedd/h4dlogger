@@ -189,7 +189,7 @@ void updateLED()
   ////////////////////////////////////////////////////////////
 
   const uint32_t last_motion_ts =
-      max(ld1030.lastMotionTs, am312.lastMotionTs);
+      min(ld1030.lastMotionTs, am312.lastMotionTs);  // any motion sensor extends led time
 
   if (
       last_motion_ts == 0 ||

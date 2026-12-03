@@ -36,14 +36,16 @@ constexpr gpio_num_t PIN_ONBOARD_LED = GPIO_NUM_8;
 // ======================
 // Motion sensors
 // ======================
+
+// constexpr bool deviceIdEquals(const char *a, const char *b)
+// {
+//   return *a == *b && (*a == '\0' || deviceIdEquals(a + 1, b + 1));
+// }
+constexpr bool LD1030_PRESENT = true;
 constexpr gpio_num_t PIN_LD1030 = GPIO_NUM_0;
-constexpr bool deviceIdEquals(const char *a, const char *b)
-{
-  return *a == *b && (*a == '\0' || deviceIdEquals(a + 1, b + 1));
-}
-constexpr bool LD1030_PRESENT = deviceIdEquals(DEVICE_ID, "bedroom");
-constexpr gpio_num_t PIN_AM312 = GPIO_NUM_10;
+
 constexpr bool AM312_PRESENT = true;
+constexpr gpio_num_t PIN_AM312 = GPIO_NUM_10;
 
 constexpr uint32_t MOTION_HOLD_MS = 30 * 60 * 1000; // hold LED on after motion (ms)
 
@@ -63,7 +65,7 @@ constexpr gpio_num_t PIN_I2C_SCL = GPIO_NUM_6;
 #define AGG_INTERVAL 300000           // 5 min
 #define FILTER_N 5
 
-#define DEBUG 1 // Print motion input pin states to serial once per second.
+#define DEBUG 0 // Print motion input pin states to serial once per second.
 #define LOG_VALUES 0
 #define LOG_MOTION_EVENTS 0
 #define LOG_MQTT_EVENTS 0
