@@ -135,4 +135,18 @@ void read_motion_sensors()
       Serial.println("[AM312] motion detected! --------------------");
     am312.lastMotion = motion;
   }
+
+#if DEBUG
+  static uint32_t lastDebugTs = 0;
+  if (now - lastDebugTs >= 1000)
+  {
+    lastDebugTs = now;
+    if (ld1030.present)
+      Serial.printf("[DEBUG] LD1030 GPIO%d=%d motion=%d\n", PIN_LD1030,
+                    digitalRead(PIN_LD1030), ld1030.motion ? 1 : 0);
+    if (am312.present)
+      Serial.printf("[DEBUG] AM312 GPIO%d=%d motion=%d\n", PIN_AM312,
+                    digitalRead(PIN_AM312), am312.motion ? 1 : 0);
+  }
+#endif
 }

@@ -63,6 +63,7 @@ constexpr gpio_num_t PIN_I2C_SCL = GPIO_NUM_6;
 #define AGG_INTERVAL 300000           // 5 min
 #define FILTER_N 5
 
+#define DEBUG 1 // Print motion input pin states to serial once per second.
 #define LOG_VALUES 0
 #define LOG_MOTION_EVENTS 0
 #define LOG_MQTT_EVENTS 0

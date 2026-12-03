@@ -82,6 +82,12 @@ motion; confirm the installed module's idle level and timing on the bench.
 Allow up to 20 seconds after sensor power-up for stabilization. The output
 represents motion/micro-motion, not guaranteed stationary presence.
 
+For troubleshooting, `DEBUG` in `config.h` enables serial output at 115200 baud
+once per second for each configured motion sensor. Each line shows the live GPIO
+level (`0` or `1`) and the interrupt-captured `motion` state. Set `DEBUG` to
+`0` and rebuild to disable these diagnostic lines. The two values are sampled at
+slightly different times, so a transition can briefly make them differ.
+
 The interrupt handler captures the latest edge, so multiple edges between
 loop iterations may be lost; the motion fraction is an approximation. The
 CO₂ LED uses the existing 30-minute hold after the latest captured motion
