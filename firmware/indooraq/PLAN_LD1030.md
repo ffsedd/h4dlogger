@@ -1,6 +1,6 @@
 # Plan: replace LD1020 with LD1030 in indooraq
 
-Status: approved; implementation in progress. On 2026-12-03 the user approved deferring idle state and timing characterization to step 4. Baseline: `h4dlogger` commit `bad73cc`, clean working tree at review time. Paths below are relative to the repository root.
+Status: firmware implementation complete; remaining verification skipped at user request. On 2026-12-03 the user approved deferring idle state and timing characterization to step 4. Baseline: `h4dlogger` commit `bad73cc`, clean working tree at review time. Paths below are relative to the repository root.
 
 ## Goal and scope
 
@@ -44,11 +44,15 @@ The recommended compatibility choice is to rename firmware internals and the loc
 
 ### 3. Preserve external interfaces and update the local display
 
+**Done:** Commit `dbcfe9c`. `node --check` passed for embedded dashboard JavaScript; static checks confirmed the legacy JSON keys, dashboard reference and MQTT topic/metric. Full runtime verification was not performed.
+
 - In `mqtt.cpp`, use renamed internal state but retain `ld1020/motion_fraction`, payload format, interval and reset behavior. In `status.cpp`, preserve `ld1020_motion` and `gpio.ld1020_input`, including current absent behavior and JSON types. Update `web.ino` visible label to LD1030 and leave its JSON reads compatible. The central dashboard continues using `ld1020_motion` and needs no functional change for this compatibility choice.
 - Document the intentional legacy names and sensor replacement date/device in the operational notes so users can interpret historical data. If a distinct LD1030 series is required, agree on versioned keys/topics, mixed-firmware dashboard support, historical continuity and rollout order before changing this plan.
 - Acceptance: `/data` remains valid JSON with the old keys/types, embedded and central dashboards still consume it, and subscribers receive the same topic and CSV shape. Disabled behavior matches baseline. No LD1030 result is mislabeled as an independently measured LD1020 channel in documentation.
 
 ### 4. Verification and handover
+
+**Skipped:** On 2026-12-03 the user requested firmware changes only and will perform the remaining verification personally. Host motion tests, runtime/API checks and hardware testing were not performed. No commit for this skipped step.
 
 - Add focused host-side tests for any extracted pure motion logic, or a small hardware-independent harness with Arduino stubs if needed. Test disabled input, initial low/high, high and low transitions, multiple transitions between loop drains (document existing loss), aggregation/reset, `millis()` rollover and radar/AM312 LED interaction. Assert existing behavior rather than claiming precise edge integration. Check JSON keys/types and MQTT topic/payload with a representative stub or integration test; test central and embedded dashboard rendering with both 0 and 1.
 - Build with the documented Arduino CLI/core/libraries in isolated copies for LD1030 enabled and disabled, including a real configured device ID. Run the existing host test with an available C++ compiler, e.g. `c++ -std=c++11 tests/wifi_power_retry_test.cpp -o /tmp/wifi_power_retry_test && /tmp/wifi_power_retry_test`, and run the new focused tests. Record exact commands and results; do not install or modify dependencies silently.
