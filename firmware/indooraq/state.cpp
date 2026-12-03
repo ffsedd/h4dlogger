@@ -23,8 +23,8 @@ bool i2cDevices[128] = {false};
 // ---------------------------------------------------------
 am312Status am312;
 AM312Agg am312Agg;
-LD1020Status ld1020;
-LD1020Agg ld1020Agg;
+LD1030Status ld1030;
+LD1030Agg ld1030Agg;
 
 // ---------------------------------------------------------
 // Live + smoothed sensor readings

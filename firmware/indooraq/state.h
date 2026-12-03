@@ -72,17 +72,17 @@ struct AM312Agg
 };
 extern AM312Agg am312Agg;
 
-struct LD1020Status
+struct LD1030Status
 {
   bool present = false;
   bool motion = false;
   bool lastMotion = false;
   uint32_t lastMotionTs = 0;
 };
-extern LD1020Status ld1020;
+extern LD1030Status ld1030;
 
-// See AM312Agg above — same duty-cycle scheme for the LD1020 channel.
-struct LD1020Agg
+// See AM312Agg above — same duty-cycle scheme for the LD1030 channel.
+struct LD1030Agg
 {
   uint32_t motionMs = 0;
   uint32_t totalMs = 0;
@@ -94,7 +94,7 @@ struct LD1020Agg
   float fraction() const { return totalMs ? float(motionMs) / totalMs : 0.0f; }
   void reset() { motionMs = totalMs = 0; }
 };
-extern LD1020Agg ld1020Agg;
+extern LD1030Agg ld1030Agg;
 
 // ---------------------------------------------------------
 // Live + smoothed sensor readings

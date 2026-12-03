@@ -27,7 +27,7 @@ The recommended compatibility choice is to rename firmware internals and the loc
 
 ### 1. Baseline and hardware characterization
 
-**Done:** Baseline compiled in an isolated copy with `make compile ID=lab` (Arduino CLI 1.6.0; ESP32 core 4.0.0). User confirmed bedroom, HLK-LD1030, GPIO0, common ground, 3.3 V supply and output, and HIGH on motion. User approved deferring idle LOW, initial state and output timing checks to step 4. Commit hash will be recorded after committing.
+**Done:** Baseline compiled in an isolated copy with `make compile ID=lab` (Arduino CLI 1.6.0; ESP32 core 4.0.0). User confirmed bedroom, HLK-LD1030, GPIO0, common ground, 3.3 V supply and output, and HIGH on motion. User approved deferring idle LOW, initial state and output timing checks to step 4. Commit: `a7d9b1a`.
 
 - Inspect current status and any newer changes before editing. Record selected device IDs, sensor part/revision, supply, chosen input pin, power-on behavior, active level, and the expected external contract. Capture idle/motion output with a meter or logic analyzer after stabilization; record whether the initial signal is high and observe hold/lockout under representative movement.
 - Build the unmodified firmware in an isolated copy using an existing ID, e.g. `make compile ID=lab`. The Makefile rewrites `build_config.h` and creates build output, so protect the original working tree and do not run `make setup` or change dependencies automatically. Record CLI/core/library versions and any baseline failure.

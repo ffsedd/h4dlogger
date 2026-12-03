@@ -36,8 +36,12 @@ constexpr gpio_num_t PIN_ONBOARD_LED = GPIO_NUM_8;
 // ======================
 // Motion sensors
 // ======================
-constexpr gpio_num_t PIN_LD1020 = GPIO_NUM_0;
-constexpr bool LD1020_PRESENT = false;
+constexpr gpio_num_t PIN_LD1030 = GPIO_NUM_0;
+constexpr bool deviceIdEquals(const char *a, const char *b)
+{
+  return *a == *b && (*a == '\0' || deviceIdEquals(a + 1, b + 1));
+}
+constexpr bool LD1030_PRESENT = deviceIdEquals(DEVICE_ID, "bedroom");
 constexpr gpio_num_t PIN_AM312 = GPIO_NUM_10;
 constexpr bool AM312_PRESENT = true;
 

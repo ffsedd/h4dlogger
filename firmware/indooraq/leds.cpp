@@ -189,7 +189,7 @@ void updateLED()
   ////////////////////////////////////////////////////////////
 
   const uint32_t last_motion_ts =
-      max(ld1020.lastMotionTs, am312.lastMotionTs);
+      max(ld1030.lastMotionTs, am312.lastMotionTs);
 
   if (
       last_motion_ts == 0 ||

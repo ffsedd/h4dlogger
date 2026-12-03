@@ -71,3 +71,21 @@ All general-purpose GPIO pins support PWM output.
 - ESP32-C3 supports flexible pin multiplexing; interfaces can be remapped.
 - Avoid strapping pins for critical peripherals when possible.
 - Onboard LED is inverted logic (**LOW = ON**).
+
+## LD1030 radar motion sensor
+
+The bedroom build enables the HLK-LD1030 on GPIO0. Other device IDs leave it
+disabled. The `LD1030_PRESENT` setting is configuration, not a sensor health
+check. With power off, connect V to the verified 3.3 V supply, G to common
+ground, and O to GPIO0. The user reports a 3.3 V output that is HIGH on
+motion; confirm the installed module's idle level and timing on the bench.
+Allow up to 20 seconds after sensor power-up for stabilization. The output
+represents motion/micro-motion, not guaranteed stationary presence.
+
+The interrupt handler captures the latest edge, so multiple edges between
+loop iterations may be lost; the motion fraction is an approximation. The
+CO₂ LED uses the existing 30-minute hold after the latest captured motion
+edge. The `ld1020_motion` and `gpio.ld1020_input` JSON fields and the MQTT
+topic `<DEVICE_ID>/ld1020/motion_fraction` retain legacy names for deployed
+consumers. Bedroom readings after the sensor replacement are LD1030 readings;
+record the actual replacement date when installed.

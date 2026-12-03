@@ -7,7 +7,7 @@
 //   config.h    - pins, intervals, build-time constants
 //   state.h/.cpp- shared runtime state (hardware handles, readings, aggregators)
 //   leds.h/.cpp - status LED (CO2 gradient + NTP/OTA indicators)
-//   motion.h/.cpp - PIR sensors (AM312 / LD1020)
+//   motion.h/.cpp - motion sensors (AM312 PIR / LD1030 radar)
 //   sensors.h/.cpp - I2C sensors, filtering, aggregation feed
 //   network.h/.cpp - WiFi connect/watchdog + NTP sync
 //   mqtt.h/.cpp - MQTT connect + CSV publish
@@ -83,7 +83,7 @@ void setup()
                 tslStat.initialized ? "OK" : (tslStat.present ? "FAIL" : "absent"),
                 scdStat.initialized ? "OK" : (scdStat.present ? "FAIL" : "absent"));
 
-  setup_LD1020();
+  setup_LD1030();
   setup_AM312();
   bootLog("motion sensors init done");
 

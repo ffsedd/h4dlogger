@@ -133,9 +133,9 @@ void publish_Agg_values()
   // ---------- CO2 ----------
   mqttSendCSV(ts_center, "scd40", "co2_smooth", co2Smooth);
 
-  // ---------- LD1020 motion (time-weighted duty cycle, see state.h) ----------
-  if (ld1020Agg.totalMs > 0)
-    mqttSendCSV(ts_center, "ld1020", "motion_fraction", ld1020Agg.fraction());
+  // ---------- LD1030 motion (time-weighted duty cycle, see state.h) ----------
+  if (ld1030Agg.totalMs > 0)
+    mqttSendCSV(ts_center, "ld1020", "motion_fraction", ld1030Agg.fraction());
 
   // ---------- AM312 motion (time-weighted duty cycle, see state.h) ----------
   if (am312Agg.totalMs > 0)
@@ -146,7 +146,7 @@ void publish_Agg_values()
   humAgg.reset();
   presAgg.reset();
   luxAgg.reset();
-  ld1020Agg.reset();
+  ld1030Agg.reset();
   am312Agg.reset();
   co2Agg.reset(); // IMPORTANT for gradient validity
 
@@ -168,6 +168,6 @@ void publish_Agg_values()
 
     Serial.printf("[MQTT] bmp280 pressure=%.2f\n", pres);
     Serial.printf("[MQTT] tsl2591 lux=%.2f\n", lux);
-    Serial.printf("[MQTT] ld1020 motion=%d\n", ld1020.motion ? 1 : 0);
+    Serial.printf("[MQTT] ld1030 motion=%d\n", ld1030.motion ? 1 : 0);
   }
 }
