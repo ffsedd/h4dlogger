@@ -36,7 +36,7 @@ canvas { width:100%; }
   <div class="card"><div class="stat">Humidity: <span id="hum_val">--</span> %</div><canvas id="humChart" height="180"></canvas></div>
   <div class="card"><div class="stat">Pressure: <span id="pres_val">--</span> hPa</div><canvas id="presChart" height="180"></canvas></div>
   <div class="card"><div class="stat">Light: <span id="lux_val">--</span> lx</div><canvas id="luxChart" height="180"></canvas></div>
-  <div class="card"><div class="stat">LD1020 Motion: <span id="ld1020_val">--</span></div><canvas id="ld1020Chart" height="180"></canvas></div>
+  <div class="card"><div class="stat">LD1030 Motion: <span id="ld1020_val">--</span></div><canvas id="ld1020Chart" height="180"></canvas></div>
   <div class="card"><div class="stat">AM312 Motion: <span id="am312_val">--</span></div><canvas id="am312Chart" height="180"></canvas></div>
   <div class="card"><div class="stat">WiFi RSSI: <span id="rssi_val">--</span> dBm</div><canvas id="rssiChart" height="180"></canvas></div>
   <div class="card"><div class="stat">CPU temp: <span id="cpu_temp_chart_val">--</span> °C</div><canvas id="cpuTempChart" height="180"></canvas></div>

@@ -35,6 +35,8 @@ The recommended compatibility choice is to rename firmware internals and the loc
 
 ### 2. Replace the internal radar channel
 
+**Done:** Commit `2182f6d`. `make compile ID=bedroom` and `make compile ID=lab` passed in an isolated copy; C++11 compile-time assertions confirmed bedroom enabled and lab, kitchen, playroom disabled. Existing AM312 logic and legacy MQTT/JSON names were preserved by inspection. Hardware checks remain in step 4.
+
 - In `firmware/indooraq/config.h`, rename the pin/presence constants for LD1030, retaining GPIO0 as the proposed default only if step 1 validates it. Leave disabled by default unless the relevant build profile explicitly selects an installed sensor; preserve AM312 settings.
 - Rename the radar state, aggregate, setup function, ISR variables, and logging consistently in `state.h`, `state.cpp`, `motion.h`, `motion.cpp`, `indooraq.ino` and `leds.cpp`. Keep `INPUT`, active-high interpretation, CHANGE interrupt, current aggregation, 30-minute LED gate, and AM312 logic unchanged, conditional on the verified module output. Correct comments that call the radar a PIR sensor. Avoid a UART dependency, ISR float arithmetic or serial output, unnecessary abstractions, and unrelated timing rewrites.
 - Keep the disabled path free of interrupt setup and aggregate samples. Update documentation with wiring, per-device enablement, stabilization, behavior and the limitations identified above. Do not claim physical presence can be autodetected by GPIO.
