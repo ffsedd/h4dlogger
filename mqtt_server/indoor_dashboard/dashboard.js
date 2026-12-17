@@ -11,13 +11,13 @@ const METRICS = [
   {key:'hum', label:'Humidity', unit:'%', baselineMin:20, baselineMax:80},
   {key:'pres', label:'Pressure', unit:'hPa', baselineMin:900, baselineMax:1100},
   {key:'lux', label:'Light', unit:'lx', baselineMin:0, baselineMax:150},
-  {key:'am312_motion', label:'PIR motion', unit:'0 / 1', min:0, max:1},
-  {key:'ld1020_motion', label:'Radar motion', unit:'0 / 1', min:0, max:1},
+  {key:'pir_motion', label:'PIR motion', unit:'0 / 1', min:0, max:1},
+  {key:'radar_motion', label:'Radar motion', unit:'0 / 1', min:0, max:1},
   {key:'wifi_rssi', label:'Wi-Fi signal', unit:'dBm', baselineMin:-100, baselineMax:-20},
   {key:'cpu_temp', label:'CPU temperature', unit:'°C', baselineMin:20, baselineMax:60},
   {key:'heap', label:'Free heap', unit:'KiB', value:v=>v/1024}
 ];
-const DEFAULT_HIDDEN_CHARTS = new Set(['pres','lux','ld1020_motion','wifi_rssi','cpu_temp','heap']);
+const DEFAULT_HIDDEN_CHARTS = new Set(['pres','lux','radar_motion','wifi_rssi','cpu_temp','heap']);
 const INTERVAL = 10000;
 const MAX_HISTORY = 60 * 60 * 1000;
 const state = Object.fromEntries(ROOMS.map(room => [room.id, {history:[], data:null, lastSeen:null, online:false, pending:false, visible:true, address:null}]));
@@ -27,7 +27,9 @@ const format = (value, digits=0) => typeof value === 'number' && Number.isFinite
 const clock = t => new Date(t).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
 // The firmware uses zero when CO₂ or pressure is unavailable.
 function metricValue(data, metric) {
-  const raw = data?.[metric.key];
+  // Older IndoorAQ nodes still expose the legacy sensor-specific keys.
+  const legacyKeys = {pir_motion:'am312_motion', radar_motion:'ld1020_motion'};
+  const raw = data?.[metric.key] ?? data?.[legacyKeys[metric.key]];
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return null;
   if ((metric.key === 'co2' || metric.key === 'pres') && raw <= 0) return null;
   return metric.value ? metric.value(raw) : raw;
