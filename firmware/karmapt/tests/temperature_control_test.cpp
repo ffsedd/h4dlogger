@@ -28,7 +28,7 @@ int main()
   assert(control.update(false, 23.0f, H::idle) == D::unavailable);
   assert(control.update(true, 21.7f, H::idle) == D::permit);
   TemperatureSettings settings;
-  assert(settings.set(48, 40)); // 24 and 20 °C
+  assert(settings.set(240, 200)); // 24 and 20 °C
   assert(control.update(true, 24.0f, H::active, settings) == D::inhibit);
   assert(control.update(true, 23.5f, H::active, settings) == D::permit);
   assert(control.update(true, 20.0f, H::idle, settings) == D::inhibit);

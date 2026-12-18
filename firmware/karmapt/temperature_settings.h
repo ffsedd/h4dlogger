@@ -2,11 +2,11 @@
 #include <stdint.h>
 #include "heating_activity.h"
 
-// Limits are represented as half degrees Celsius.
+// Limits are represented as tenths of a degree Celsius.
 class TemperatureSettings
 {
 public:
-  static bool valid(int value) { return value >= 10 && value <= 70; }
+  static bool valid(int value) { return value >= 50 && value <= 350; }
   bool set(int active, int idle)
   {
     if (!valid(active) || !valid(idle)) return false;
@@ -18,18 +18,18 @@ public:
   {
     int &value = activity == HeatingActivity::active ? active_ : idle_;
     int next = value + steps;
-    if (next < 10) next = 10;
-    if (next > 70) next = 70;
+    if (next < 50) next = 50;
+    if (next > 350) next = 350;
     if (next == value) return false;
     value = next;
     return true;
   }
-  int half_degrees(HeatingActivity activity) const
+  int tenths(HeatingActivity activity) const
   {
     return activity == HeatingActivity::active ? active_ : idle_;
   }
-  float inhibit(HeatingActivity activity) const { return half_degrees(activity) * 0.5f; }
+  float inhibit(HeatingActivity activity) const { return tenths(activity) / 10.0f; }
 private:
-  int active_ = 50;
-  int idle_ = 44;
+  int active_ = 250;
+  int idle_ = 220;
 };

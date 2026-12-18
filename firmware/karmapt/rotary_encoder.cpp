@@ -11,8 +11,8 @@ void IRAM_ATTR on_change()
 {
   portENTER_CRITICAL_ISR(&mux);
   int step = input.update_rotation(digitalRead(pin_a), digitalRead(pin_b));
-  int next = pending_steps + step;
-  if (next >= -100 && next <= 100) pending_steps = next;
+  int next = pending_steps + input.accelerated_step(step, millis());
+  if (next >= -500 && next <= 500) pending_steps = next;
   portEXIT_CRITICAL_ISR(&mux);
 }
 }

@@ -141,7 +141,9 @@ state as `heating_activity`. If neither sensor is configured, it remains active.
 Connect encoder A to GPIO4, B to GPIO7 and its push button to GPIO10, with the
 other contacts to ground. The firmware enables internal pull-ups. Press the
 button to select active or idle (`A` or `I` on the OLED); turn to change that
-mode’s inhibit limit in 0.5 °C steps. Values are limited to 5–35 °C, and the
+mode’s inhibit limit in 0.1 °C steps when turning slowly, 0.2 °C when
+consecutive steps are 100–249 ms apart, and 0.5 °C below 100 ms. The first
+step after a direction change is 0.1 °C. Values are limited to 5–35 °C, and the
 permit threshold remains 0.5 °C lower. The OLED returns to the reading after
 five seconds; sensor errors take priority. Changes are saved after five seconds
 without an adjustment, and save failures are logged and retried. GPIO10 and the
@@ -173,7 +175,7 @@ and recovery behavior still require end-to-end testing.
 ## Wi-Fi temperature presets
 
 The device dashboard includes controls for the active and idle temperature limits.
-Both accept 5–35 °C in 0.5 °C steps. Changes are saved before they take effect.
+Both accept 5–35 °C in 0.1 °C steps. Changes are saved before they take effect.
 The existing `/data` endpoint reports the current limits. `GET /presets` returns
 `{"active":25.0,"idle":22.0}` (values reflect the device settings);
 `POST /presets` accepts form-encoded `active` and `idle` values together, for

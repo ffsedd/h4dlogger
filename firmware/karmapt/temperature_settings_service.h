@@ -29,8 +29,8 @@ class TemperatureSettingsService {
   SettingsUpdate set_and_save(int active, int idle) {
     TemperatureSettings updated = settings_;
     if (!updated.set(active, idle)) return SettingsUpdate::invalid;
-    if (active == settings_.half_degrees(HeatingActivity::active) &&
-        idle == settings_.half_degrees(HeatingActivity::idle)) return SettingsUpdate::ok;
+    if (active == settings_.tenths(HeatingActivity::active) &&
+        idle == settings_.tenths(HeatingActivity::idle)) return SettingsUpdate::ok;
     if (!save_(updated)) return SettingsUpdate::save_failed;
     settings_ = updated;
     dirty_ = false;

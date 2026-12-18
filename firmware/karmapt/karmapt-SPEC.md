@@ -99,7 +99,10 @@ no activity is not proof of absence.
 
 The encoder uses GPIO4 (A), GPIO7 (B) and GPIO10 (push button), with internal
 pull-ups; its contacts connect to ground. Turning adjusts the selected inhibit
-limit in 0.5 °C steps from 5.0 to 35.0 °C. Pressing the button switches the
+limit from 5.0 to 35.0 °C. Each step changes it by 0.1 °C when slow,
+0.2 °C at intervals of 100–249 ms, or 0.5 °C below 100 ms; the first
+step after a direction change uses 0.1 °C. Existing saved half-degree values
+are migrated when loaded. Pressing the button switches the
 selected setting between active and idle. The OLED temporarily displays `A` or
 `I` and the selected limit; it returns to the temperature display after five
 seconds. Sensor errors take display priority. Settings are stored together after
