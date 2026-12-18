@@ -3,6 +3,7 @@
 #include "config.h"
 #include "oled_reading.h"
 #include "oled_ui.h"
+#include "state.h"
 
 // The OLED and SHT40 share the bus configured by setup(). U8g2's begin()
 // calls Wire.begin() again with these same pins on ESP32.
@@ -22,6 +23,13 @@ static OledConfig compact_config() {
   return config;
 }
 
+static OledConfig large_config() {
+  OledConfig config = display_config;
+  config.big_font = u8g2_font_helvB18_tr;
+  return config;
+}
+
+static const OledConfig large_display_config = large_config();
 static SuperMiniOled oled(display, display_config);
 static SuperMiniOled compact_oled(display, compact_config());
 static bool oled_present = false;
@@ -39,27 +47,49 @@ void setup_oled(bool present) {
   oled.show();
 }
 
-void update_oled_sht40(bool success, float temperature, float humidity) {
-  if (!oled_present) return;
-  last_valid = success;
-  last_temperature = temperature;
-  last_humidity = humidity;
-  if (!success) settings_shown = false;
-  else if (settings_shown) return;
-  const OledReadingText text = format_oled_sht40(success, temperature, humidity);
+static void draw_normal() {
+  const OledReadingText reading = format_oled_sht40(last_valid, last_temperature, last_humidity);
   oled.clear();
-  if (!text.valid) {
+  if (!reading.valid) {
     oled.print_tiny(0, 0, "SHT40");
     oled.print_tiny(1, 0, "error");
   } else {
-    // Keep unusually long valid readings on screen without clipping.
-    display.setFont(display_config.big_font);
-    if (display.getStrWidth(text.value) <= display_config.width)
-      oled.print_big(text.value);
-    else
-      compact_oled.print_big(text.value);
+    char preset[16];
+    snprintf(preset, sizeof(preset), "%ld",
+             lroundf(temperatureSettings.inhibit(heatingActivity.activity())));
+    display.setFont(u8g2_font_helvR12_tr);
+    const int preset_width = display.getStrWidth(preset);
+    const int preset_y = display_config.y +
+        (display_config.height + display.getAscent() + display.getDescent()) / 2;
+
+    const int gap = 10;
+    const uint8_t *actual_font = large_display_config.big_font;
+    display.setFont(actual_font);
+    int actual_width = display.getStrWidth(reading.value);
+    if (actual_width + gap + preset_width > display_config.width) {
+      actual_font = display_config.big_font;
+      display.setFont(actual_font);
+      actual_width = display.getStrWidth(reading.value);
+    }
+    const int x = display_config.x +
+        (display_config.width - actual_width - gap - preset_width) / 2;
+    const int actual_y = display_config.y +
+        (display_config.height + display.getAscent() + display.getDescent()) / 2 +
+        (actual_font == large_display_config.big_font ? 1 : 0);
+    display.drawStr(x, actual_y, reading.value);
+    display.setFont(u8g2_font_helvR12_tr);
+    display.drawStr(x + actual_width + gap, preset_y, preset);
   }
   oled.show();
+}
+
+void update_oled_sht40(bool success, float temperature, float humidity) {
+  if (!oled_present) return;
+  last_valid = format_oled_sht40(success, temperature, humidity).valid;
+  last_temperature = temperature;
+  last_humidity = humidity;
+  if (!last_valid) settings_shown = false;
+  if (!settings_shown) draw_normal();
 }
 
 // Display changes briefly; a sensor error always takes priority.
@@ -79,6 +109,6 @@ void show_oled_setting(HeatingActivity activity, float temperature) {
 void oled_ui_tick() {
   if (settings_shown && uint32_t(millis() - settings_shown_at) >= 5000) {
     settings_shown = false;
-    update_oled_sht40(last_valid, last_temperature, last_humidity);
+    draw_normal();
   }
 }

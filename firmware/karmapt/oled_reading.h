@@ -15,8 +15,7 @@ inline OledReadingText format_oled_sht40(bool success, float temperature, float 
       humidity < 0.0f || humidity > 100.0f) {
     return text;
   }
-  snprintf(text.value, sizeof(text.value), "%.1f %.0f%%",
-           static_cast<double>(temperature), static_cast<double>(humidity));
+  snprintf(text.value, sizeof(text.value), "%ld", lroundf(temperature));
   text.valid = true;
   return text;
 }

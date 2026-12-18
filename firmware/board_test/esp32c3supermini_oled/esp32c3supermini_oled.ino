@@ -20,7 +20,9 @@ constexpr uint8_t CONTRAST = 255;
 // -----------------------------------------------------------------------------
 
 constexpr uint32_t TOGGLE_MS = 3000;
-constexpr char TEST_TEXT[] = "27.8 45%";
+// Compare a typical reading and a wide three-digit reading.
+constexpr const char *TEST_TEXTS[] = {"27.8", "88.8"};
+constexpr size_t TEST_TEXT_COUNT = sizeof(TEST_TEXTS) / sizeof(TEST_TEXTS[0]);
 
 // -----------------------------------------------------------------------------
 // Fonts
@@ -34,6 +36,11 @@ constexpr Font HELV_R12 = u8g2_font_helvR12_tr;
 constexpr Font HELV_B12 = u8g2_font_helvB12_tr; // best
 constexpr Font HELV_R14 = u8g2_font_helvR14_tr; // best
 constexpr Font HELV_B14 = u8g2_font_helvB14_tr;
+constexpr Font LOGISOSO16 = u8g2_font_logisoso16_tn;
+constexpr Font FUB14 = u8g2_font_fub14_tn;
+// These larger candidates may clip; use the display and serial metrics to compare.
+constexpr Font LOGISOSO18 = u8g2_font_logisoso18_tn;
+constexpr Font HELV_B18 = u8g2_font_helvB18_tr;
 
 constexpr Font DEFAULT_FONT = HELV_B12;
 constexpr Font TINY_FONT = FONT13;
@@ -50,7 +57,11 @@ constexpr FontSpec FONTS[] = {
     {"helvR12", HELV_R12},
     {"helvB12", HELV_B12},
     {"helvR14", HELV_R14},
-    {"helvB14", HELV_B14}
+    {"helvB14", HELV_B14},
+    {"logisoso16", LOGISOSO16},
+    {"fub14", FUB14},
+    {"logisoso18", LOGISOSO18},
+    {"helvB18", HELV_B18}
 };
 
 constexpr size_t FONT_COUNT = sizeof(FONTS) / sizeof(FONTS[0]);
@@ -103,7 +114,9 @@ void print_centered(const char *text, Font font = DEFAULT_FONT)
   const int ascent = display.getAscent();
   const int descent = display.getDescent();
 
-  display.drawStr(centered_x(width), centered_y(ascent, descent), text);
+  // Shift only fonts that the diagnostics flag as potentially clipped.
+  const int vertical_offset = (width > DISPLAY_WIDTH || ascent - descent > DISPLAY_HEIGHT) ? 1 : 0;
+  display.drawStr(centered_x(width), centered_y(ascent, descent) + vertical_offset, text);
 }
 
 void print_tiny(uint8_t row, uint8_t column, const char *text)
@@ -150,15 +163,15 @@ void inspect_font(const char *name, Font font, const char *text)
 // Font test
 // -----------------------------------------------------------------------------
 
-void draw_screen(size_t index)
+void draw_screen(size_t index, const char *text)
 {
   const FontSpec &spec = FONTS[index];
 
   display.clearBuffer();
-  print_centered(TEST_TEXT, spec.font);
+  print_centered(text, spec.font);
   display.sendBuffer();
 
-  inspect_font(spec.name, spec.font, TEST_TEXT);
+  inspect_font(spec.name, spec.font, text);
 }
 
 // -----------------------------------------------------------------------------
@@ -186,6 +199,7 @@ void loop()
 {
   static uint32_t lastDraw = millis() - TOGGLE_MS;
   static size_t index = 0;
+  static size_t text_index = 0;
 
   const uint32_t now = millis();
 
@@ -193,6 +207,7 @@ void loop()
 
   lastDraw = now;
 
-  draw_screen(index);
-  index = (index + 1) % FONT_COUNT;
+  draw_screen(index, TEST_TEXTS[text_index]);
+  text_index = (text_index + 1) % TEST_TEXT_COUNT;
+  if (text_index == 0) index = (index + 1) % FONT_COUNT;
 }
