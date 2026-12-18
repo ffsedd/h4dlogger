@@ -1,4 +1,4 @@
-// indooraq.ino
+// karmapt.ino
 //
 // Environmental sensor node (SHT40 + PIR motion),
 // publishing aggregated readings over MQTT and serving a live status page.
@@ -15,12 +15,7 @@
 //   status.h/.cpp - system info printout + /data JSON for the web UI
 //   web.ino     - WebServer routes (dashboard HTML + /data)
 
-// Kept from the original sketch even though nothing here uses them yet —
-// harmless to include, and one less thing to rediscover if a future
-// feature (config persistence / structured MQTT payloads) needs them.
 #include <time.h>
-#include <ArduinoJson.h>
-#include <LittleFS.h>
 
 #include "config.h"
 #include "state.h"
@@ -85,7 +80,7 @@ void setup()
   init_i2c_sensors();
   bootLog("sensors init done");
   setup_oled(i2cDevices[0x3C]);
-  if (!shtStat.initialized) update_oled_sht40(false, NAN, NAN);
+  if (!shtStat.initialized) update_oled_sht40(false, NAN);
   Serial.printf("[BOOT]   SHT4x=%s\n",
                 shtStat.initialized ? "OK" : (shtStat.present ? "FAIL" : "absent"));
 
@@ -113,7 +108,7 @@ void setup()
   bootLog(wifiOk ? "wifi connected" : "wifi connect FAILED/timeout");
 
   // From here on, all reconnect scans/connects run on the background
-  // wifi task (Phase 2) -- this initial connect stays synchronous on
+  // Wi-Fi task -- this initial connect stays synchronous on
   // purpose, since boot needs WiFi up before NTP/MQTT/web setup below.
   start_wifi_task();
   bootLog("wifi background task started");
@@ -170,27 +165,17 @@ static void update_heater_control()
 }
 
 static HeatingActivity selectedSetting = HeatingActivity::active;
-static bool settingsDirty = false;
-static uint32_t lastSettingsChange = 0;
 
 static void update_encoder()
 {
   const RotaryEvents event = read_rotary_encoder();
   if (event.pressed)
     selectedSetting = selectedSetting == HeatingActivity::active ? HeatingActivity::idle : HeatingActivity::active;
-  if (event.steps && temperatureSettings.adjust(selectedSetting, event.steps)) {
-    settingsDirty = true;
-    lastSettingsChange = millis();
-  }
+  if (event.steps) temperatureSettingsService.adjust(selectedSetting, event.steps, millis());
   if (event.pressed || event.steps)
     show_oled_setting(selectedSetting, temperatureSettings.inhibit(selectedSetting));
-  if (settingsDirty && uint32_t(millis() - lastSettingsChange) >= 5000) {
-    if (save_temperature_settings(temperatureSettings)) settingsDirty = false;
-    else {
-      Serial.println("[Temperature] Settings save failed; retrying");
-      lastSettingsChange = millis();
-    }
-  }
+  if (!temperatureSettingsService.tick(millis()))
+    Serial.println("[Temperature] Settings save failed; retrying");
   oled_ui_tick();
 }
 
@@ -208,7 +193,7 @@ void loop()
 
   uint32_t now = millis();
 
-  // ---------- WIFI WATCHDOG (Phase 2: background task) ----------
+  // ---------- WIFI WATCHDOG (background task) ----------
   wifi_watchdog();
 
   // ---------- MQTT ----------

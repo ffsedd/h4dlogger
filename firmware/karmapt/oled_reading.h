@@ -9,10 +9,9 @@ struct OledReadingText {
   bool valid;
 };
 
-inline OledReadingText format_oled_sht40(bool success, float temperature, float humidity) {
+inline OledReadingText format_oled_sht40(bool success, float temperature) {
   OledReadingText text = {};
-  if (!success || !plausible_temperature(temperature) || !isfinite(humidity) ||
-      humidity < 0.0f || humidity > 100.0f) {
+  if (!success || !plausible_temperature(temperature)) {
     return text;
   }
   snprintf(text.value, sizeof(text.value), "%ld", lroundf(temperature));

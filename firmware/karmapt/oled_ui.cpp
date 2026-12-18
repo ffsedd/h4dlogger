@@ -35,9 +35,9 @@ static SuperMiniOled oled(display, display_config);
 static SuperMiniOled compact_oled(display, compact_config());
 static bool oled_present = false;
 static bool settings_shown = false, last_valid = false;
-static float last_temperature = NAN, last_humidity = NAN;
+static float last_temperature = NAN;
 static uint32_t settings_shown_at = 0;
-static OledError visible_error = OledError::none;
+static SystemError visible_error = SystemError::none;
 
 void setup_oled(bool present) {
   oled_present = present;
@@ -50,14 +50,14 @@ void setup_oled(bool present) {
 }
 
 static void draw_normal() {
-  const OledReadingText reading = format_oled_sht40(last_valid, last_temperature, last_humidity);
+  const OledReadingText reading = format_oled_sht40(last_valid, last_temperature);
   oled.clear();
   if (!reading.valid) {
     oled.print_tiny(0, 0, "SHT40");
     oled.print_tiny(1, 0, "error");
-  } else if (visible_error != OledError::none) {
-    const char *message = visible_error == OledError::wifi ? "WIFI" :
-                          visible_error == OledError::mqtt ? "MQTT" : "ERROR";
+  } else if (visible_error != SystemError::none) {
+    const char *message = visible_error == SystemError::wifi ? "WIFI" :
+                          visible_error == SystemError::mqtt ? "MQTT" : "ERROR";
     oled.print_big(message);
   } else {
     char preset[16];
@@ -89,11 +89,10 @@ static void draw_normal() {
   oled.show();
 }
 
-void update_oled_sht40(bool success, float temperature, float humidity) {
+void update_oled_sht40(bool success, float temperature) {
   if (!oled_present) return;
-  last_valid = format_oled_sht40(success, temperature, humidity).valid;
+  last_valid = format_oled_sht40(success, temperature).valid;
   last_temperature = temperature;
-  last_humidity = humidity;
   if (!last_valid) settings_shown = false;
   if (!settings_shown) draw_normal();
 }
@@ -121,9 +120,7 @@ void oled_ui_tick() {
     settings_shown = false;
     redraw = true;
   }
-  const OledError error = oled_error(WiFi.status() == WL_CONNECTED, mqtt.connected(),
-                                     otherErrorFlag || (shtStat.present && !shtStat.initialized));
-  const OledError next = oled_visible_error(error, now);
+  const SystemError next = oled_visible_error(current_system_error(), now);
   if (next != visible_error) {
     visible_error = next;
     redraw = true;

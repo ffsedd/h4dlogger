@@ -1,4 +1,5 @@
 #include "state.h"
+#include "temperature_storage.h"
 
 // ---------------------------------------------------------
 // Hardware handles
@@ -19,9 +20,9 @@ bool i2cDevices[128] = {false};
 // Motion sensors
 // ---------------------------------------------------------
 pirStatus pir;
-PIRAgg pirAgg;
+MotionAggregator pirAgg;
 RadarStatus radar;
-RadarAgg radarAgg;
+MotionAggregator radarAgg;
 
 // ---------------------------------------------------------
 // Live + smoothed sensor readings
@@ -29,10 +30,10 @@ RadarAgg radarAgg;
 TemperatureValidity temperatureValidity;
 TemperatureControl temperatureControl;
 TemperatureSettings temperatureSettings;
+TemperatureSettingsService temperatureSettingsService(temperatureSettings, save_temperature_settings);
 HeatingActivityControl heatingActivity(ACTIVE_STATE_DELAY_MS);
 float temp = NAN, hum = NAN;
 float tempSmooth = NAN, humSmooth = NAN;
-float tempPrev = NAN, humPrev = NAN;
 float tempGrad = 0, humGrad = 0;
 float cpuTemp = NAN;
 

@@ -2,13 +2,13 @@
 #include <assert.h>
 
 int main() {
-  assert(oled_error(true, true, false) == OledError::none);
-  assert(oled_error(false, false, true) == OledError::wifi);
-  assert(oled_error(true, false, true) == OledError::mqtt);
-  assert(oled_error(true, true, true) == OledError::other);
-  assert(oled_visible_error(OledError::wifi, 2999) == OledError::none);
-  assert(oled_visible_error(OledError::wifi, 3000) == OledError::wifi);
-  assert(oled_visible_error(OledError::wifi, 3999) == OledError::wifi);
-  assert(oled_visible_error(OledError::wifi, 4000) == OledError::none);
-  assert(oled_visible_error(OledError::none, 3500) == OledError::none);
+  assert(classify_system_error(true, true, false) == SystemError::none);
+  assert(classify_system_error(false, false, true) == SystemError::wifi);
+  assert(classify_system_error(true, false, true) == SystemError::mqtt);
+  assert(classify_system_error(true, true, true) == SystemError::other);
+  assert(oled_visible_error(SystemError::wifi, 2999) == SystemError::none);
+  assert(oled_visible_error(SystemError::wifi, 3000) == SystemError::wifi);
+  assert(oled_visible_error(SystemError::wifi, 3999) == SystemError::wifi);
+  assert(oled_visible_error(SystemError::wifi, 4000) == SystemError::none);
+  assert(oled_visible_error(SystemError::none, 3500) == SystemError::none);
 }

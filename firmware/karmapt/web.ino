@@ -298,18 +298,14 @@ update();
             server.send(400, "text/plain", "Provide active and idle in 0.5 C steps from 5 to 35.");
             return;
         }
-        TemperatureSettings updated = temperatureSettings;
-        if (!updated.set(active, idle)) {
+        const SettingsUpdate result = temperatureSettingsService.set_and_save(active, idle);
+        if (result == SettingsUpdate::invalid) {
             server.send(400, "text/plain", "Invalid presets.");
             return;
         }
-        if (active != temperatureSettings.half_degrees(HeatingActivity::active) ||
-            idle != temperatureSettings.half_degrees(HeatingActivity::idle)) {
-            if (!save_temperature_settings(updated)) {
-                server.send(500, "text/plain", "Could not save presets.");
-                return;
-            }
-            temperatureSettings = updated;
+        if (result == SettingsUpdate::save_failed) {
+            server.send(500, "text/plain", "Could not save presets.");
+            return;
         }
         send_presets();
     });

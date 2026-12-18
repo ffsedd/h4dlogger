@@ -33,10 +33,6 @@ constexpr gpio_num_t PIN_ENCODER_BUTTON = GPIO_NUM_10;
 // Motion sensors
 // ======================
 
-// constexpr bool deviceIdEquals(const char *a, const char *b)
-// {
-//   return *a == *b && (*a == '\0' || deviceIdEquals(a + 1, b + 1));
-// }
 constexpr bool RADAR_PRESENT = true;
 constexpr gpio_num_t PIN_RADAR = GPIO_NUM_0;
 
@@ -58,7 +54,6 @@ constexpr gpio_num_t PIN_I2C_SCL = GPIO_NUM_6;
 #define SAMPLE_INTERVAL 2000          // 2 s
 constexpr uint32_t TEMPERATURE_STALE_MS = 30000;
 #define AGG_INTERVAL 300000           // 5 min
-#define FILTER_N 5
 
 
 constexpr uint32_t ACTIVE_STATE_DELAY_MS = 20 * 60 * 1000;  // idle preset after 20 min

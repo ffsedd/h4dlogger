@@ -61,29 +61,6 @@ static WifiSelection find_best_wifi(wifi_power_t power)
   return best;
 }
 
-const char *wifi_status_str(wl_status_t s)
-{
-  switch (s)
-  {
-  case WL_IDLE_STATUS:
-    return "IDLE";
-  case WL_NO_SSID_AVAIL:
-    return "NO_SSID";
-  case WL_SCAN_COMPLETED:
-    return "SCAN_DONE";
-  case WL_CONNECTED:
-    return "CONNECTED";
-  case WL_CONNECT_FAILED:
-    return "FAILED";
-  case WL_CONNECTION_LOST:
-    return "LOST";
-  case WL_DISCONNECTED:
-    return "DISCONNECTED";
-  default:
-    return "UNKNOWN";
-  }
-}
-
 bool connect_best_wifi(wifi_power_t power)
 {
   WifiSelection best = find_best_wifi(power);

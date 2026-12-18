@@ -104,9 +104,7 @@ void read_fast_sensors()
 {
   const float dt = SAMPLE_INTERVAL / 1000.0f;
 
-  // Motion is no longer read here -- it's interrupt-driven (Phase 1) and
-  // drained once per loop() iteration by read_motion_sensors(), called
-  // directly from indooraq.ino so its timing isn't tied to SAMPLE_INTERVAL.
+  // Motion is interrupt-driven and drained independently by the main loop.
 
   // Retry initialization if the sensor was absent or failed at boot.
   if (!shtStat.initialized)
@@ -122,7 +120,7 @@ void read_fast_sensors()
     const float reading = success ? t.temperature : NAN;
     temperatureValidity.record(success, reading, millis());
     const bool valid = temperatureValidity.is_valid(millis(), TEMPERATURE_STALE_MS);
-    update_oled_sht40(valid, reading, success ? h.relative_humidity : NAN);
+    update_oled_sht40(valid, reading);
     if (valid)
     {
       temp = t.temperature;
@@ -169,7 +167,7 @@ void expire_temperature()
   if (was_valid) error_shown = false;
   else if (temperatureValidity.has_sample() && !error_shown)
   {
-    update_oled_sht40(false, NAN, NAN);
+    update_oled_sht40(false, NAN);
     error_shown = true;
   }
 }

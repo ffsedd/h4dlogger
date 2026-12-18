@@ -103,8 +103,9 @@ SHT40 connected to 3.3 V and GND. Verify the breakout's pin labels, voltage and
 pull-ups with power disconnected. This changes the scaffold's old SDA GPIO7.
 The OLED is expected at 0x3C and SHT40 at 0x44; check the boot scan.
 
-The OLED displays the latest SHT40 temperature and humidity on one centered line,
-for example `27.3 42%`. Long readings use a smaller font to avoid clipping.
+The OLED displays rounded measured and preset temperatures side by side.
+Invalid humidity is excluded from humidity readings and does not hide a valid
+temperature on the OLED.
 It displays `SHT40 / error` on a failed, invalid or stale reading and `waiting`
 before the first sample. Temperature is valid only after a successful read in
 the existing -40 to 125 °C range and for at most 30 seconds; a failed read
@@ -130,8 +131,8 @@ These replace the old `am312` identifiers for KarmaPT. The sensor may report
 transient motion at startup. `PIR_PRESENT` is configuration, not proof a sensor is
 connected; a floating or disconnected input is not diagnosed. Test output polarity,
 startup behavior and sustained high levels on the installed module. Motion from
-either configured sensor selects active heating for 30 minutes; after inactivity
-the firmware selects idle. Active inhibits at 25.0 °C and permits at 24.5 °C;
+either configured sensor selects active heating for the configured interval
+(currently 20 minutes); after inactivity the firmware selects idle. Active inhibits at 25.0 °C and permits at 24.5 °C;
 idle inhibits at 22.0 °C and permits at 21.5 °C. `/data` reports the selected
 state as `heating_activity`. If neither sensor is configured, it remains active.
 
@@ -185,6 +186,6 @@ has no authentication.
 The normal screen shows temperatures. During a Wi-Fi, MQTT, or other reported
 error it alternates three seconds of temperatures with one second of `WIFI`,
 `MQTT`, or `ERROR` respectively. Wi-Fi takes priority over MQTT, then other
-errors. An invalid or unavailable SHT40 reading instead shows `SHT40 error`
+errors. An invalid or unavailable SHT40 temperature instead shows `SHT40 error`
 continuously; the temporary encoder settings screen also takes priority over
 the network error messages.

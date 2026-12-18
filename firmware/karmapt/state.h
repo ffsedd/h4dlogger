@@ -8,6 +8,7 @@
 #include "config.h"
 #include "temperature_validity.h"
 #include "temperature_control.h"
+#include "temperature_settings_service.h"
 
 ////////////////////////////////////////////////////////////
 // This header is the one place every module may pull shared
@@ -48,13 +49,8 @@ struct pirStatus
 };
 extern pirStatus pir;
 
-// Duty-cycle aggregator: accumulates *time* spent with motion=true vs the
-// total elapsed time, fed by read_motion_sensors() every loop() iteration
-// (interrupt-driven since Phase 1 — see motion.cpp). This replaced a
-// poll-fraction ("was motion true on N out of M samples taken every
-// SAMPLE_INTERVAL") scheme, which could miss pulses shorter than the poll
-// period entirely.
-struct PIRAgg
+// Accumulate the elapsed time in each sensor state between motion updates.
+struct MotionAggregator
 {
   uint32_t motionMs = 0;
   uint32_t totalMs = 0;
@@ -66,7 +62,7 @@ struct PIRAgg
   float fraction() const { return totalMs ? float(motionMs) / totalMs : 0.0f; }
   void reset() { motionMs = totalMs = 0; }
 };
-extern PIRAgg pirAgg;
+extern MotionAggregator pirAgg;
 
 struct RadarStatus
 {
@@ -77,20 +73,7 @@ struct RadarStatus
 };
 extern RadarStatus radar;
 
-// See PIRAgg above — same duty-cycle scheme for the RADAR channel.
-struct RadarAgg
-{
-  uint32_t motionMs = 0;
-  uint32_t totalMs = 0;
-  void addInterval(bool motion, uint32_t ms)
-  {
-    if (motion) motionMs += ms;
-    totalMs += ms;
-  }
-  float fraction() const { return totalMs ? float(motionMs) / totalMs : 0.0f; }
-  void reset() { motionMs = totalMs = 0; }
-};
-extern RadarAgg radarAgg;
+extern MotionAggregator radarAgg;
 
 // ---------------------------------------------------------
 // Live + smoothed sensor readings
@@ -99,10 +82,10 @@ extern RadarAgg radarAgg;
 extern TemperatureValidity temperatureValidity;
 extern TemperatureControl temperatureControl;
 extern TemperatureSettings temperatureSettings;
+extern TemperatureSettingsService temperatureSettingsService;
 extern HeatingActivityControl heatingActivity;
 extern float temp, hum;
 extern float tempSmooth, humSmooth;
-extern float tempPrev, humPrev;
 extern float tempGrad, humGrad;
 extern float cpuTemp;
 
