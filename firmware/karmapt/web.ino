@@ -1,3 +1,15 @@
+#include "temperature_storage.h"
+#include "temperature_web.h"
+
+static void send_presets()
+{
+    char json[64];
+    snprintf(json, sizeof(json), "{\"active\":%.1f,\"idle\":%.1f}",
+             temperatureSettings.inhibit(HeatingActivity::active),
+             temperatureSettings.inhibit(HeatingActivity::idle));
+    server.send(200, "application/json", json);
+}
+
 void startWeb()
 {
     server.on("/", HTTP_GET, []()
@@ -13,6 +25,7 @@ void startWeb()
 <style>
 body { font-family:system-ui; background:#0e0e0e; color:#eee; margin:16px; }
 h1 { margin-bottom:6px; font-size:20px; }
+a { color:#8cc8ff; }
 .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px; }
 .card { background:#1a1a1a; padding:8px; border-radius:8px; }
 canvas { width:100%; }
@@ -29,6 +42,46 @@ canvas { width:100%; }
 <h1>ESP32 dlogger</h1>
 
 <div id="banner"></div>
+
+<div class="card">
+  <b>Temperature presets</b>
+  <form id="presets-form">
+    <label>Active <input name="active" type="number" min="5" max="35" step="0.5" required> °C</label>
+    <label>Idle <input name="idle" type="number" min="5" max="35" step="0.5" required> °C</label>
+    <button type="submit">Save presets</button>
+  </form>
+  <div id="presets-status" role="status"></div>
+  <p>Endpoints: <a href="/data">GET /data</a> · <a href="/presets">GET /presets</a> · POST /presets (active, idle)</p>
+</div>
+
+<script>
+const presetForm = document.getElementById("presets-form");
+const presetStatus = document.getElementById("presets-status");
+fetch("/presets", {cache: "no-store"}).then(r => {
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+}).then(j => {
+    presetForm.elements.active.value = j.active;
+    presetForm.elements.idle.value = j.idle;
+}).catch(err => { presetStatus.textContent = "Could not load presets: " + err.message; });
+presetForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = presetForm.querySelector("button");
+    button.disabled = true;
+    presetStatus.textContent = "Saving…";
+    try {
+        const body = new URLSearchParams(new FormData(presetForm));
+        const response = await fetch("/presets", {method: "POST", body});
+        if (!response.ok) throw new Error(await response.text());
+        const result = await response.json();
+        presetForm.elements.active.value = result.active;
+        presetForm.elements.idle.value = result.idle;
+        presetStatus.textContent = "Presets saved.";
+    } catch (err) {
+        presetStatus.textContent = "Could not save presets: " + err.message;
+    } finally { button.disabled = false; }
+});
+</script>
 
 <div class="grid">
   <div class="card"><div class="stat">Temp: <span id="temp_val">--</span> °C</div><canvas id="tempChart" height="180"></canvas></div>
@@ -231,6 +284,34 @@ update();
     server.on("/data", HTTP_GET, []()
     {
         server.send(200, "application/json", jsonData());
+    });
+
+    server.on("/presets", HTTP_GET, []() {
+        send_presets();
+    });
+
+    server.on("/presets", HTTP_POST, []() {
+        int active, idle;
+        if (server.args() != 2 || !server.hasArg("active") || !server.hasArg("idle") ||
+            !parse_temperature_limit(server.arg("active").c_str(), active) ||
+            !parse_temperature_limit(server.arg("idle").c_str(), idle)) {
+            server.send(400, "text/plain", "Provide active and idle in 0.5 C steps from 5 to 35.");
+            return;
+        }
+        TemperatureSettings updated = temperatureSettings;
+        if (!updated.set(active, idle)) {
+            server.send(400, "text/plain", "Invalid presets.");
+            return;
+        }
+        if (active != temperatureSettings.half_degrees(HeatingActivity::active) ||
+            idle != temperatureSettings.half_degrees(HeatingActivity::idle)) {
+            if (!save_temperature_settings(updated)) {
+                server.send(500, "text/plain", "Could not save presets.");
+                return;
+            }
+            temperatureSettings = updated;
+        }
+        send_presets();
     });
 
     server.begin();

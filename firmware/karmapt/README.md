@@ -168,3 +168,23 @@ or that a heater command succeeded. The firmware checks the script status and
 acknowledgement; `/data` reports desired and accepted demands separately from
 the reported relay state. The independent watchdog/fallback and full outage
 and recovery behavior still require end-to-end testing.
+
+## Wi-Fi temperature presets
+
+The device dashboard includes controls for the active and idle temperature limits.
+Both accept 5–35 °C in 0.5 °C steps. Changes are saved before they take effect.
+The existing `/data` endpoint reports the current limits. `GET /presets` returns
+`{"active":25.0,"idle":22.0}` (values reflect the device settings);
+`POST /presets` accepts form-encoded `active` and `idle` values together, for
+example `active=24.5&idle=20`. Invalid input returns HTTP 400, and a storage
+failure returns HTTP 500 without changing the running settings. The endpoint
+has no authentication.
+
+## OLED errors
+
+The normal screen shows temperatures. During a Wi-Fi, MQTT, or other reported
+error it alternates three seconds of temperatures with one second of `WIFI`,
+`MQTT`, or `ERROR` respectively. Wi-Fi takes priority over MQTT, then other
+errors. An invalid or unavailable SHT40 reading instead shows `SHT40 error`
+continuously; the temporary encoder settings screen also takes priority over
+the network error messages.

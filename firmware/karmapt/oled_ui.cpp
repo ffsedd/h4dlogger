@@ -2,6 +2,7 @@
 #include <SuperMiniOled.h>
 #include "config.h"
 #include "oled_reading.h"
+#include "oled_error.h"
 #include "oled_ui.h"
 #include "state.h"
 
@@ -36,6 +37,7 @@ static bool oled_present = false;
 static bool settings_shown = false, last_valid = false;
 static float last_temperature = NAN, last_humidity = NAN;
 static uint32_t settings_shown_at = 0;
+static OledError visible_error = OledError::none;
 
 void setup_oled(bool present) {
   oled_present = present;
@@ -53,6 +55,10 @@ static void draw_normal() {
   if (!reading.valid) {
     oled.print_tiny(0, 0, "SHT40");
     oled.print_tiny(1, 0, "error");
+  } else if (visible_error != OledError::none) {
+    const char *message = visible_error == OledError::wifi ? "WIFI" :
+                          visible_error == OledError::mqtt ? "MQTT" : "ERROR";
+    oled.print_big(message);
   } else {
     char preset[16];
     snprintf(preset, sizeof(preset), "%ld",
@@ -107,8 +113,21 @@ void show_oled_setting(HeatingActivity activity, float temperature) {
 }
 
 void oled_ui_tick() {
-  if (settings_shown && uint32_t(millis() - settings_shown_at) >= 5000) {
+  if (!oled_present) return;
+  const uint32_t now = millis();
+  bool redraw = false;
+  if (settings_shown) {
+    if (uint32_t(now - settings_shown_at) < 5000) return;
     settings_shown = false;
-    draw_normal();
+    redraw = true;
   }
+  const OledError error = oled_error(WiFi.status() == WL_CONNECTED, mqtt.connected(),
+                                     otherErrorFlag || (shtStat.present && !shtStat.initialized));
+  const OledError next = oled_visible_error(error, now);
+  if (next != visible_error) {
+    visible_error = next;
+    redraw = true;
+  }
+  // Do not replace the initial waiting screen before the first sample.
+  if (redraw && last_valid) draw_normal();
 }

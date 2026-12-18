@@ -60,6 +60,13 @@ constexpr uint32_t TEMPERATURE_STALE_MS = 30000;
 #define AGG_INTERVAL 300000           // 5 min
 #define FILTER_N 5
 
+
+constexpr uint32_t ACTIVE_STATE_DELAY_MS = 20 * 60 * 1000;  // idle preset after 20 min
+
+
+
+
+
 #define DEBUG 0 // Print motion input pin states to serial once per second.
 #define LOG_VALUES 0
 #define LOG_MOTION_EVENTS 0

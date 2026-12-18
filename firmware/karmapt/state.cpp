@@ -29,7 +29,7 @@ RadarAgg radarAgg;
 TemperatureValidity temperatureValidity;
 TemperatureControl temperatureControl;
 TemperatureSettings temperatureSettings;
-HeatingActivityControl heatingActivity;
+HeatingActivityControl heatingActivity(ACTIVE_STATE_DELAY_MS);
 float temp = NAN, hum = NAN;
 float tempSmooth = NAN, humSmooth = NAN;
 float tempPrev = NAN, humPrev = NAN;

@@ -5,12 +5,12 @@
 
 int main()
 {
-  HeatingActivityControl activity;
+  const uint32_t hold = 20UL * 60UL * 1000UL;
+  HeatingActivityControl activity(hold);
   TemperatureControl temperature;
   ShellySchedule schedule;
   using A = HeatingActivity;
   using D = TemperatureDemand;
-  const uint32_t hold = 30UL * 60UL * 1000UL;
   assert(activity.update(0, true, false) == A::active);
   D demand = temperature.update(true, 23.0f, activity.activity());
   assert(demand == D::permit && schedule.due(0, demand));
