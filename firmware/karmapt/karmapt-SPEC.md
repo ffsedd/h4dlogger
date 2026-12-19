@@ -119,9 +119,11 @@ does not confirm that Shelly accepted the demand or that its relay is off.
 
 By default, active mode inhibits at 25.0 °C and permits at 24.5 °C; idle mode
 inhibits at 22.0 °C and permits at 21.5 °C. The encoder adjusts each inhibit
-limit independently; its permit limit stays 0.5 °C below. The policy
-retains its previous decision between the current mode’s limits and recalculates
-immediately on a mode change. On startup or after an invalid reading it defaults to permit in the dead band. An invalid
+limit independently; its permit limit stays 0.5 °C below. The controller uses the 10-second filtered temperature and
+projects its smoothed trend five minutes ahead, capped at ±0.15 °C. Inside
+the band it switches early if that projection reaches a limit. Otherwise
+it holds the previous decision. Missing trend data disables prediction.
+Mode changes take effect immediately. On startup or after an invalid reading it defaults to permit in the dead band. An invalid
 or stale reading, or OTA in progress, makes the decision unavailable. The
 `/data` endpoint reports the desired decision, the last accepted AUTO command, and the
 relay state returned by the Shelly separately. The client checks `/status` before

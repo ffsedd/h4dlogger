@@ -143,6 +143,19 @@ either configured sensor selects active heating for the configured interval
 idle inhibits at 22.0 °C and permits at 21.5 °C. `/data` reports the selected
 state as `heating_activity`. If neither sensor is configured, it remains active.
 
+## Predictive heating
+
+The controller projects the filtered temperature five minutes ahead using
+the smoothed slope in °C/min. It limits the correction to ±0.15 °C.
+Either the measured or projected temperature can trigger a switch. Missing
+trend data leaves the normal 0.5 °C hysteresis in effect.
+
+With a 25 °C preset, warming can trigger inhibition as early as 24.85 °C.
+Cooling can restore permission as early as 24.65 °C. At 25 °C and above the
+controller always inhibits, and at 24.5 °C and below it always permits.
+The OLED continues to show measured temperature. The horizon and correction
+limit are initial estimates pending comparison with recorded heating cycles.
+
 ## Heating history over MQTT
 
 The logger publishes on demand changes, including between sensor samples.

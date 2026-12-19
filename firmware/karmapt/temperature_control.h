@@ -11,7 +11,8 @@ class TemperatureControl
 {
 public:
   TemperatureDemand update(bool valid, float temperature, HeatingActivity activity,
-                           const TemperatureSettings &settings = TemperatureSettings())
+                           const TemperatureSettings &settings = TemperatureSettings(),
+                           float slopePerMinute = NAN)
   {
     if (!valid || !isfinite(temperature))
       return demand_ = TemperatureDemand::unavailable;
@@ -21,9 +22,17 @@ public:
       demand_ = TemperatureDemand::permit;
     const float inhibit = settings.inhibit(activity);
     const float permit = inhibit - 0.5f;
-    if (temperature >= inhibit)
+    // Anticipate crossings only inside the band. Even a trend reversal
+    // leaves 0.2 °C between the earliest possible switching points.
+    constexpr float lookaheadMinutes = 5.0f;
+    constexpr float maxAdvance = 0.15f;
+    const float correction = isfinite(slopePerMinute)
+        ? fmaxf(-maxAdvance, fminf(maxAdvance, slopePerMinute * lookaheadMinutes))
+        : 0.0f;
+    const float predicted = temperature + correction;
+    if (temperature >= inhibit || predicted >= inhibit)
       demand_ = TemperatureDemand::inhibit;
-    else if (temperature <= permit)
+    else if (temperature <= permit || predicted <= permit)
       demand_ = TemperatureDemand::permit;
     return demand_;
   }
