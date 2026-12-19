@@ -150,6 +150,7 @@ void setup()
   setCpuFrequencyMhz(CPU_FREQ_MHZ);
   bootLog("cpu freq set");
 
+  aggWindow.start(millis());
   Serial.println("===== BOOT COMPLETE =====\n");
 }
 
@@ -210,11 +211,8 @@ void loop()
     update_heater_control();
   }
 
-  if (!otaInProgress && (now - lastAgg >= AGG_INTERVAL))
-  {
-    lastAgg = now;
+  if (!otaInProgress && aggWindow.due(millis(), AGG_INTERVAL))
     publish_Agg_values();
-  }
 
   updateOnboardLED();
 

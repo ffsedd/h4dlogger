@@ -34,6 +34,7 @@ void WifiReconnect::run(void *context)
 
 void WifiReconnect::request()
 {
+  if (!start()) return;
   const size_t index = retry.next();
   requestedIndex.store(index);
   Serial.printf("[WiFi] reconnect requested, TX power limit %.2f dBm (background task)\n",

@@ -1,20 +1,14 @@
 #include <Wire.h>
-#include <H4DFilters.h>
 #include "sensors.h"
 #include "config.h"
 #include "state.h"
-#include "motion.h"
 
 ////////////////////////////////////////////////////////////
 // FILTERS (local to this module — nothing else needs the
 // EMA instances directly, only the smoothed values in state.h)
 ////////////////////////////////////////////////////////////
 
-static EMA tempLPF(10.0f), humLPF(10.0f), luxLPF(5.0f), co2LPF(5.0f);
-static EMA tempGradLPF(120.0f), humGradLPF(120.0f), co2GradLPF(180.0f);
-
-static float tempHist[3] = {NAN, NAN, NAN};
-static float humHist[3] = {NAN, NAN, NAN};
+static EMA luxLPF(5.0f), co2LPF(5.0f), co2GradLPF(180.0f);
 static float co2Hist[3] = {NAN, NAN, NAN};
 
 ////////////////////////////////////////////////////////////
@@ -53,12 +47,7 @@ void init_i2c_sensors()
 {
   Serial.println("[BOOT] Detecting sensors...");
 
-  shtStat.present = i2cDevices[0x44];
-  if (shtStat.present)
-  {
-    shtStat.initialized = sht4.begin(&Wire);
-    Serial.printf("[SHT4x] init... %s\n", shtStat.initialized ? "OK" : "FAIL");
-  }
+  shtStat.begin(i2cDevices[0x44]);
 
   uint8_t bmpAddr = i2cDevices[0x76] ? 0x76 : (i2cDevices[0x77] ? 0x77 : 0);
   bmpStat.present = bmpAddr != 0;
@@ -102,29 +91,10 @@ void read_fast_sensors()
 {
   const float dt = SAMPLE_INTERVAL / 1000.0f;
 
-  // Motion is no longer read here -- it's interrupt-driven (Phase 1) and
-  // drained once per loop() iteration by read_motion_sensors(), called
-  // directly from indooraq.ino so its timing isn't tied to SAMPLE_INTERVAL.
-
-  if (shtStat.initialized)
-  {
-    sensors_event_t h, t;
-    if (sht4.getEvent(&h, &t))
-    {
-      temp = t.temperature;
-      hum = h.relative_humidity;
-      tempSmooth = tempLPF.update(temp, dt);
-      humSmooth = humLPF.update(hum, dt);
-      push3(tempHist, tempSmooth);
-      push3(humHist, humSmooth);
-      if (!isnan(tempHist[0]))
-        tempGrad = tempGradLPF.update((tempHist[2] - tempHist[0]) / (2.0f * dt), dt);
-      if (!isnan(humHist[0]))
-        humGrad = humGradLPF.update((humHist[2] - humHist[0]) / (2.0f * dt), dt);
-      tempAgg.add(tempSmooth);
-      humAgg.add(humSmooth);
-    }
-  }
+  shtStat.read(temp, hum);
+  const uint32_t now = millis();
+  tempFilter.update(temp, now);
+  humFilter.update(hum, now);
 
   if (bmpStat.initialized)
   {

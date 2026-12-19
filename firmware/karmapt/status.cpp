@@ -50,10 +50,10 @@ String jsonData()
   {
     snprintf(tempJson, sizeof(tempJson), "%.2f", temp);
     if (isfinite(hum)) snprintf(humJson, sizeof(humJson), "%.2f", hum);
-    if (isfinite(tempSmooth)) snprintf(tempSmoothJson, sizeof(tempSmoothJson), "%.2f", tempSmooth);
-    if (isfinite(hum) && isfinite(humSmooth)) snprintf(humSmoothJson, sizeof(humSmoothJson), "%.2f", humSmooth);
-    if (isfinite(tempGrad)) snprintf(tempGradJson, sizeof(tempGradJson), "%.3f", tempGrad);
-    if (isfinite(hum) && isfinite(humGrad)) snprintf(humGradJson, sizeof(humGradJson), "%.3f", humGrad);
+    if (isfinite(tempFilter.smooth)) snprintf(tempSmoothJson, sizeof(tempSmoothJson), "%.2f", tempFilter.smooth);
+    if (isfinite(hum) && isfinite(humFilter.smooth)) snprintf(humSmoothJson, sizeof(humSmoothJson), "%.2f", humFilter.smooth);
+    if (isfinite(tempFilter.gradient)) snprintf(tempGradJson, sizeof(tempGradJson), "%.3f", tempFilter.gradient);
+    if (isfinite(hum) && isfinite(humFilter.gradient)) snprintf(humGradJson, sizeof(humGradJson), "%.3f", humFilter.gradient);
   }
   if (temperatureValidity.has_sample())
     snprintf(tempAgeJson, sizeof(tempAgeJson), "%lu", (unsigned long)temperatureValidity.age_ms(now));

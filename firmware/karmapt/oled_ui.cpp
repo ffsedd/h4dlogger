@@ -64,27 +64,27 @@ static void draw_normal() {
     snprintf(preset, sizeof(preset), "%ld",
              lroundf(temperatureSettings.inhibit(heatingActivity.activity())));
     display.setFont(u8g2_font_helvR12_tr);
-    const int preset_width = display.getStrWidth(preset);
-    const int preset_y = display_config.y +
+    const int actual_width = display.getStrWidth(reading.value);
+    const int actual_y = display_config.y +
         (display_config.height + display.getAscent() + display.getDescent()) / 2;
 
     const int gap = 10;
-    const uint8_t *actual_font = large_display_config.big_font;
-    display.setFont(actual_font);
-    int actual_width = display.getStrWidth(reading.value);
-    if (actual_width + gap + preset_width > display_config.width) {
-      actual_font = display_config.big_font;
-      display.setFont(actual_font);
-      actual_width = display.getStrWidth(reading.value);
+    const uint8_t *preset_font = large_display_config.big_font;
+    display.setFont(preset_font);
+    int preset_width = display.getStrWidth(preset);
+    if (preset_width + gap + actual_width > display_config.width) {
+      preset_font = display_config.big_font;
+      display.setFont(preset_font);
+      preset_width = display.getStrWidth(preset);
     }
     const int x = display_config.x +
-        (display_config.width - actual_width - gap - preset_width) / 2;
-    const int actual_y = display_config.y +
+        (display_config.width - preset_width - gap - actual_width) / 2;
+    const int preset_y = display_config.y +
         (display_config.height + display.getAscent() + display.getDescent()) / 2 +
-        (actual_font == large_display_config.big_font ? 1 : 0);
-    display.drawStr(x, actual_y, reading.value);
+        (preset_font == large_display_config.big_font ? 1 : 0);
+    display.drawStr(x, preset_y, preset);
     display.setFont(u8g2_font_helvR12_tr);
-    display.drawStr(x + actual_width + gap, preset_y, preset);
+    display.drawStr(x + preset_width + gap, actual_y, reading.value);
   }
   oled.show();
 }
@@ -103,11 +103,20 @@ void show_oled_setting(HeatingActivity activity, float temperature) {
   settings_shown = true;
   settings_shown_at = millis();
   char text[16];
-  snprintf(text, sizeof(text), "%s %.1f", activity == HeatingActivity::active ? "A" : "I", temperature);
   oled.clear();
-  display.setFont(display_config.big_font);
-  if (display.getStrWidth(text) <= display_config.width) oled.print_big(text);
-  else compact_oled.print_big(text);
+  if (activity == HeatingActivity::active) {
+    snprintf(text, sizeof(text), "%.1f", temperature);
+    display.setFont(large_display_config.big_font);
+    const int x = display_config.x + (display_config.width - display.getStrWidth(text)) / 2;
+    const int y = display_config.y +
+        (display_config.height + display.getAscent() + display.getDescent()) / 2 + 1;
+    display.drawStr(x, y, text);
+  } else {
+    snprintf(text, sizeof(text), "I %.1f", temperature);
+    display.setFont(display_config.big_font);
+    if (display.getStrWidth(text) <= display_config.width) oled.print_big(text);
+    else compact_oled.print_big(text);
+  }
   oled.show();
 }
 

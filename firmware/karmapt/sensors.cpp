@@ -1,32 +1,14 @@
 #include <Wire.h>
-#include <H4DFilters.h>
 #include "sensors.h"
 #include "config.h"
 #include "state.h"
-#include "motion.h"
 #include "oled_ui.h"
 
-////////////////////////////////////////////////////////////
-// FILTERS (local to this module — nothing else needs the
-// EMA instances directly, only the smoothed values in state.h)
-////////////////////////////////////////////////////////////
-
-static EMA tempLPF(10.0f), humLPF(10.0f);
-static EMA tempGradLPF(120.0f), humGradLPF(120.0f);
-
-static float tempHist[3] = {NAN, NAN, NAN};
-static float humHist[3] = {NAN, NAN, NAN};
-
-// Do not carry pre-fault samples into a fresh reading or a later MQTT window.
 static void clear_sensor_readings()
 {
-  temp = hum = tempSmooth = humSmooth = NAN;
-  tempGrad = humGrad = 0;
-  tempLPF.value = humLPF.value = NAN;
-  tempGradLPF.value = humGradLPF.value = NAN;
-  for (size_t i = 0; i < 3; ++i) tempHist[i] = humHist[i] = NAN;
-  tempAgg.reset();
-  humAgg.reset();
+  temp = hum = NAN;
+  tempFilter = FilteredMeasurement{};
+  humFilter = FilteredMeasurement{};
 }
 
 ////////////////////////////////////////////////////////////
@@ -65,14 +47,7 @@ void init_i2c_sensors()
 {
   Serial.println("[BOOT] Detecting sensors...");
 
-  shtStat.present = i2cDevices[0x44];
-  if (shtStat.present)
-  {
-    shtStat.initialized = sht4.begin(&Wire);
-    Serial.printf("[SHT4x] init... %s\n", shtStat.initialized ? "OK" : "FAIL");
-  }
-
-
+  shtStat.begin(i2cDevices[0x44]);
 }
 
 ////////////////////////////////////////////////////////////
@@ -81,49 +56,14 @@ void init_i2c_sensors()
 
 void read_fast_sensors()
 {
-  const float dt = SAMPLE_INTERVAL / 1000.0f;
-
-  // Motion is interrupt-driven and drained independently by the main loop.
-
-  // Retry initialization if the sensor was absent or failed at boot.
-  if (!shtStat.initialized)
-  {
-    shtStat.initialized = sht4.begin(&Wire);
-    if (shtStat.initialized) shtStat.present = true;
-  }
-
-  if (shtStat.initialized)
-  {
-    sensors_event_t h, t;
-    const bool success = sht4.getEvent(&h, &t);
-    const float reading = success ? t.temperature : NAN;
-    temperatureValidity.record(success, reading, millis());
-    const bool valid = temperatureValidity.is_valid(millis(), TEMPERATURE_STALE_MS);
-    update_oled_sht40(valid, reading);
-    if (valid)
-    {
-      temp = t.temperature;
-      tempSmooth = tempLPF.update(temp, dt);
-      push3(tempHist, tempSmooth);
-      if (!isnan(tempHist[0]))
-        tempGrad = tempGradLPF.update((tempHist[2] - tempHist[0]) / (2.0f * dt), dt);
-      tempAgg.add(tempSmooth);
-
-      hum = h.relative_humidity;
-      if (isfinite(hum) && hum >= 0.0f && hum <= 100.0f)
-      {
-        humSmooth = humLPF.update(hum, dt);
-        push3(humHist, humSmooth);
-        if (!isnan(humHist[0]))
-          humGrad = humGradLPF.update((humHist[2] - humHist[0]) / (2.0f * dt), dt);
-        humAgg.add(humSmooth);
-      }
-      else
-        hum = NAN;
-    }
-    else
-      clear_sensor_readings();
-  }
+  const bool success = shtStat.read(temp, hum);
+  const uint32_t now = millis();
+  temperatureValidity.record(success, temp, now);
+  const bool valid = temperatureValidity.is_valid(now, TEMPERATURE_STALE_MS);
+  update_oled_sht40(valid, temp);
+  if (!valid) temp = hum = NAN;
+  tempFilter.update(temp, now);
+  humFilter.update(hum, now);
 
   if (LOG_VALUES)
   {

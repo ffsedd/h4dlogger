@@ -9,12 +9,11 @@ WiFiClient wifiClient;
 PubSubClient mqtt(wifiClient);
 MqttPublisher mqttPublisher(mqtt, DEVICE_ID);
 
-Adafruit_SHT4x sht4;
+Sht40Reader shtStat;
 
 // ---------------------------------------------------------
 // Sensor presence / init status
 // ---------------------------------------------------------
-SensorStatus shtStat;
 bool i2cDevices[128] = {false};
 
 // ---------------------------------------------------------
@@ -34,21 +33,18 @@ TemperatureSettings temperatureSettings;
 TemperatureSettingsService temperatureSettingsService(temperatureSettings, save_temperature_settings);
 HeatingActivityControl heatingActivity(ACTIVE_STATE_DELAY_MS);
 float temp = NAN, hum = NAN;
-float tempSmooth = NAN, humSmooth = NAN;
-float tempGrad = 0, humGrad = 0;
 float cpuTemp = NAN;
 
 // ---------------------------------------------------------
 // Aggregation helpers
 // ---------------------------------------------------------
-AggMinMax tempAgg, humAgg;
+FilteredMeasurement tempFilter, humFilter;
 
 // ---------------------------------------------------------
 // Timing / scheduling state
 // ---------------------------------------------------------
-time_t aggStartTs = 0;
+AggregationWindow aggWindow;
 uint32_t lastSample = 0;
-uint32_t lastAgg = 0;
 
 // ---------------------------------------------------------
 // WiFi state

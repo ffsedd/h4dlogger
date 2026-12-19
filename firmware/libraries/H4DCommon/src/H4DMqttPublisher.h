@@ -8,11 +8,12 @@ public:
       : mqtt(client), deviceId(deviceId) {}
 
   void connect();
-  void sendCSV(unsigned long ts, const char *sensor, const char *metric,
+  bool sendCSV(unsigned long ts, const char *sensor, const char *metric,
                float value, bool retained = false);
 
 private:
   PubSubClient &mqtt;
   const char *deviceId;
   uint32_t lastMqttTry = 0;
+  uint32_t failedPublishes = 0;
 };

@@ -8,7 +8,7 @@ WiFiClient wifiClient;
 PubSubClient mqtt(wifiClient);
 MqttPublisher mqttPublisher(mqtt, DEVICE_ID);
 
-Adafruit_SHT4x sht4;
+Sht40Reader shtStat;
 Adafruit_BMP280 bmp;
 Adafruit_TSL2591 tsl = Adafruit_TSL2591(2591);
 SCD4x scd4;
@@ -16,7 +16,7 @@ SCD4x scd4;
 // ---------------------------------------------------------
 // Sensor presence / init status
 // ---------------------------------------------------------
-SensorStatus shtStat, bmpStat, tslStat, scdStat;
+SensorStatus bmpStat, tslStat, scdStat;
 bool i2cDevices[128] = {false};
 
 // ---------------------------------------------------------
@@ -31,9 +31,9 @@ MotionAggregator ld1030Agg;
 // Live + smoothed sensor readings
 // ---------------------------------------------------------
 float temp = NAN, hum = NAN, pres = NAN, lux = NAN;
-float tempSmooth = NAN, humSmooth = NAN, luxSmooth = NAN;
+float luxSmooth = NAN;
 float tempPrev = NAN, humPrev = NAN, co2Prev = NAN;
-float tempGrad = 0, humGrad = 0, co2Grad = 0;
+float co2Grad = 0;
 float co2 = NAN;
 float co2Smooth = NAN;
 float cpuTemp = NAN;
@@ -41,15 +41,14 @@ float cpuTemp = NAN;
 // ---------------------------------------------------------
 // Aggregation helpers
 // ---------------------------------------------------------
-AggMinMax tempAgg, humAgg;
+FilteredMeasurement tempFilter, humFilter;
 AggMean presAgg, luxAgg, co2Agg;
 
 // ---------------------------------------------------------
 // Timing / scheduling state
 // ---------------------------------------------------------
-time_t aggStartTs = 0;
+AggregationWindow aggWindow;
 uint32_t lastSample = 0;
-uint32_t lastAgg = 0;
 
 // ---------------------------------------------------------
 // WiFi state

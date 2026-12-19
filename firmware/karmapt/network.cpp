@@ -111,8 +111,7 @@ void wifi_watchdog()
   if (now - wifiLastAttempt >= WIFI_RETRY_MS && !reconnect.pending())
   {
     wifiLastAttempt = now;
-    if (reconnect.start())
-      reconnect.request();
+    reconnect.request();
   }
 
   reconnect.reportResult();

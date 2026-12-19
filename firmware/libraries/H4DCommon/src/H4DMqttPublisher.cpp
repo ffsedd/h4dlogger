@@ -1,9 +1,10 @@
 #include "H4DMqttPublisher.h"
 #include <time.h>
+#include <WiFi.h>
 
 void MqttPublisher::connect()
 {
-  if (mqtt.connected())
+  if (!WiFi.isConnected() || mqtt.connected())
     return;
 
   if (millis() - lastMqttTry < 5000)
@@ -49,20 +50,19 @@ void MqttPublisher::connect()
 // payload = timestamp,value
 ////////////////////////////////////////////////////////////
 
-void MqttPublisher::sendCSV(unsigned long ts, const char *sensor, const char *metric,
-                  float value, bool retained)
+bool MqttPublisher::sendCSV(unsigned long ts, const char *sensor, const char *metric,
+                            float value, bool retained)
 {
-  if (!mqtt.connected())
-    return;
-
   char topic[96];
   char payload[64];
+  const int topicLen = snprintf(topic, sizeof(topic), "%s/%s/%s", deviceId, sensor, metric);
+  const int len = snprintf(payload, sizeof(payload), "%lu,%.3f", ts, value);
+  const bool fits = topicLen > 0 && size_t(topicLen) < sizeof(topic) &&
+                    len > 0 && size_t(len) < sizeof(payload);
+  if (fits && mqtt.connected() && mqtt.publish(topic, (const uint8_t *)payload, len, retained))
+    return true;
 
-  // topic: kitchen/sht40/temp
-  snprintf(topic, sizeof(topic), "%s/%s/%s", deviceId, sensor, metric);
-
-  // payload: 1774671828,22.341
-  snprintf(payload, sizeof(payload), "%lu,%.3f", ts, value);
-
-  mqtt.publish(topic, (uint8_t *)payload, strlen(payload), retained);
+  ++failedPublishes;
+  Serial.printf("[MQTT] failed %s/%s (total %lu)\n", sensor, metric, (unsigned long)failedPublishes);
+  return false;
 }

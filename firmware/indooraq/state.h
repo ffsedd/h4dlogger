@@ -1,11 +1,13 @@
 #pragma once
 #include <Arduino.h>
 #include <H4DMotionInput.h>
+#include <H4DAggregationWindow.h>
 #include <WiFi.h>
 #include <Wire.h>
 #include <H4DMqttPublisher.h>
 #include <WebServer.h>
-#include <Adafruit_SHT4x.h>
+#include <H4DSht40.h>
+#include <H4DFilters.h>
 #include <Adafruit_BMP280.h>
 #include <Adafruit_TSL2591.h>
 #include <SparkFun_SCD4x_Arduino_Library.h>
@@ -25,7 +27,7 @@ extern WiFiClient wifiClient;
 extern PubSubClient mqtt;
 extern MqttPublisher mqttPublisher;
 
-extern Adafruit_SHT4x sht4;
+extern Sht40Reader shtStat;
 extern Adafruit_BMP280 bmp;
 extern Adafruit_TSL2591 tsl;
 extern SCD4x scd4;
@@ -38,7 +40,7 @@ struct SensorStatus
   bool present = false;
   bool initialized = false;
 };
-extern SensorStatus shtStat, bmpStat, tslStat, scdStat;
+extern SensorStatus bmpStat, tslStat, scdStat;
 
 extern bool i2cDevices[128];
 
@@ -63,9 +65,9 @@ extern MotionAggregator ld1030Agg;
 // Live + smoothed sensor readings
 // ---------------------------------------------------------
 extern float temp, hum, pres, lux;
-extern float tempSmooth, humSmooth, luxSmooth;
+extern float luxSmooth;
 extern float tempPrev, humPrev, co2Prev;
-extern float tempGrad, humGrad, co2Grad;
+extern float co2Grad;
 extern float co2, co2Smooth;
 extern float cpuTemp;
 
@@ -81,15 +83,14 @@ struct AggMean
   void reset() { sum = 0; count = 0; }
 };
 
-extern AggMinMax tempAgg, humAgg;
+extern FilteredMeasurement tempFilter, humFilter;
 extern AggMean presAgg, luxAgg, co2Agg;
 
 // ---------------------------------------------------------
 // Timing / scheduling state shared across loop() tasks
 // ---------------------------------------------------------
-extern time_t aggStartTs;
+extern AggregationWindow aggWindow;
 extern uint32_t lastSample;
-extern uint32_t lastAgg;
 
 // ---------------------------------------------------------
 // WiFi state

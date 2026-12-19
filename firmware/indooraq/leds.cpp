@@ -1,4 +1,5 @@
 #include "leds.h"
+#include "motion_hold.h"
 #include "config.h"
 #include "state.h"
 
@@ -188,12 +189,9 @@ void updateLED()
   // MOTION GATE
   ////////////////////////////////////////////////////////////
 
-  const uint32_t last_motion_ts =
-      min(ld1030.lastMotionTs, am312.lastMotionTs);  // any motion sensor extends led time
-
-  if (
-      last_motion_ts == 0 ||
-      now - last_motion_ts > MOTION_HOLD_MS)
+  const bool radarRecent = ld1030.present && motion_recent(now, ld1030.lastMotionTs, MOTION_HOLD_MS);
+  const bool pirRecent = am312.present && motion_recent(now, am312.lastMotionTs, MOTION_HOLD_MS);
+  if (!radarRecent && !pirRecent)
   {
     led_off();
     return;

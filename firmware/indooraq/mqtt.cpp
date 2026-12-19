@@ -8,30 +8,28 @@
 
 void publish_Agg_values()
 {
-  if (!mqtt.connected())
+  if (!WiFi.isConnected() || !mqtt.connected())
     return;
 
-  // Initialize aggregation window start
-  if (aggStartTs == 0)
-    aggStartTs = time(nullptr);
-
-  // Correct CENTER timestamp of aggregation interval
-  const time_t ts_center = aggStartTs + (AGG_INTERVAL / 2000); // ms -> s /2
+  const uint32_t now = millis();
+  const time_t end = time(nullptr);
+  if (end < 24 * 3600) return;  // Wait for the same clock check as NTP setup.
+  const time_t ts_center = aggWindow.midpoint(now, end);
 
   // ---------- Temperature ----------
-  if (tempAgg.count)
+  if (tempFilter.aggregate.count)
   {
-    mqttPublisher.sendCSV(ts_center, "sht40", "temp_mean", tempAgg.mean());
-    mqttPublisher.sendCSV(ts_center, "sht40", "temp_min", tempAgg.min);
-    mqttPublisher.sendCSV(ts_center, "sht40", "temp_max", tempAgg.max);
+    mqttPublisher.sendCSV(ts_center, "sht40", "temp_mean", tempFilter.aggregate.mean());
+    mqttPublisher.sendCSV(ts_center, "sht40", "temp_min", tempFilter.aggregate.min);
+    mqttPublisher.sendCSV(ts_center, "sht40", "temp_max", tempFilter.aggregate.max);
   }
 
   // ---------- Humidity ----------
-  if (humAgg.count)
+  if (humFilter.aggregate.count)
   {
-    mqttPublisher.sendCSV(ts_center, "sht40", "rh_mean", humAgg.mean());
-    mqttPublisher.sendCSV(ts_center, "sht40", "rh_min", humAgg.min);
-    mqttPublisher.sendCSV(ts_center, "sht40", "rh_max", humAgg.max);
+    mqttPublisher.sendCSV(ts_center, "sht40", "rh_mean", humFilter.aggregate.mean());
+    mqttPublisher.sendCSV(ts_center, "sht40", "rh_min", humFilter.aggregate.min);
+    mqttPublisher.sendCSV(ts_center, "sht40", "rh_max", humFilter.aggregate.max);
   }
 
   // ---------- Pressure ----------
@@ -45,11 +43,11 @@ void publish_Agg_values()
   // ---------- Gradients (VALIDITY GUARDED) ----------
   const uint16_t MIN_GRAD_SAMPLES = 3;
 
-  if (tempAgg.count > MIN_GRAD_SAMPLES)
-    mqttPublisher.sendCSV(ts_center, "sht40", "temp_grad", tempGrad);
+  if (tempFilter.aggregate.count > MIN_GRAD_SAMPLES)
+    mqttPublisher.sendCSV(ts_center, "sht40", "temp_grad", tempFilter.gradient);
 
-  if (humAgg.count > MIN_GRAD_SAMPLES)
-    mqttPublisher.sendCSV(ts_center, "sht40", "rh_grad", humGrad);
+  if (humFilter.aggregate.count > MIN_GRAD_SAMPLES)
+    mqttPublisher.sendCSV(ts_center, "sht40", "rh_grad", humFilter.gradient);
 
   if (co2Agg.count > MIN_GRAD_SAMPLES)
     mqttPublisher.sendCSV(ts_center, "scd40", "co2_grad", co2Grad);
@@ -72,8 +70,8 @@ void publish_Agg_values()
     mqttPublisher.sendCSV(ts_center, "am312", "motion_fraction", am312Agg.fraction());
 
   // ---------- RESET AGGREGATORS ----------
-  tempAgg.reset();
-  humAgg.reset();
+  tempFilter.aggregate.reset();
+  humFilter.aggregate.reset();
   presAgg.reset();
   luxAgg.reset();
   ld1030Agg.reset();
@@ -81,17 +79,16 @@ void publish_Agg_values()
   co2Agg.reset(); // IMPORTANT for gradient validity
 
   // ---------- START NEW AGGREGATION WINDOW ----------
-  aggStartTs = time(nullptr);
-  lastAgg = millis();
+  aggWindow.start(now);
 
   // ---------- SERIAL PRINT ALL ----------
   if (LOG_MQTT_EVENTS)
   {
     Serial.printf("[MQTT] sht40 temp=%.2f temp_smooth=%.2f temp_grad=%.3f\n",
-                  temp, tempSmooth, tempGrad);
+                  temp, tempFilter.smooth, tempFilter.gradient);
 
     Serial.printf("[MQTT] sht40 hum=%.2f hum_smooth=%.2f hum_grad=%.3f\n",
-                  hum, humSmooth, humGrad);
+                  hum, humFilter.smooth, humFilter.gradient);
 
     Serial.printf("[MQTT] scd40 co2=%.0f co2_smooth=%.0f co2_grad=%.3f\n",
                   co2, co2Smooth, co2Grad);
