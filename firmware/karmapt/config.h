@@ -10,7 +10,7 @@
 #define MQTT_PORT 1883
 
 // Shelly script 1 exposes /status and /auto below this prefix.
-#define SHELLY_SCRIPT_URL "http://10.11.12.113/script/1"
+#define SHELLY_SCRIPT_URL "http://kheat.lan/script/1"
 
 // ======================= LOAD CONFIG ===============================
 #include "build_config.h" // contains DEVICE_ID

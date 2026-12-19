@@ -1,2 +1,2 @@
 #pragma once
-#define DEVICE_ID "karmapt"
+#define DEVICE_ID "ktemp"
