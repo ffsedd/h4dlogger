@@ -1,4 +1,5 @@
 #include <Wire.h>
+#include <H4DFilters.h>
 #include "sensors.h"
 #include "config.h"
 #include "state.h"
@@ -9,21 +10,6 @@
 // FILTERS (local to this module — nothing else needs the
 // EMA instances directly, only the smoothed values in state.h)
 ////////////////////////////////////////////////////////////
-
-struct EMA
-{
-  float tau, value;
-  EMA(float tau_sec) : tau(tau_sec), value(NAN) {}
-  float update(float v, float dt)
-  {
-    float a = dt / (tau + dt);
-    if (isnan(value))
-      value = v;
-    else
-      value += a * (v - value);
-    return value;
-  }
-};
 
 static EMA tempLPF(10.0f), humLPF(10.0f);
 static EMA tempGradLPF(120.0f), humGradLPF(120.0f);
@@ -41,13 +27,6 @@ static void clear_sensor_readings()
   for (size_t i = 0; i < 3; ++i) tempHist[i] = humHist[i] = NAN;
   tempAgg.reset();
   humAgg.reset();
-}
-
-static inline void push3(float *h, float v)
-{
-  h[0] = h[1];
-  h[1] = h[2];
-  h[2] = v;
 }
 
 ////////////////////////////////////////////////////////////

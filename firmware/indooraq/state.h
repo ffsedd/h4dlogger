@@ -1,8 +1,9 @@
 #pragma once
 #include <Arduino.h>
+#include <H4DMotionInput.h>
 #include <WiFi.h>
 #include <Wire.h>
-#include <PubSubClient.h>
+#include <H4DMqttPublisher.h>
 #include <WebServer.h>
 #include <Adafruit_SHT4x.h>
 #include <Adafruit_BMP280.h>
@@ -22,6 +23,7 @@
 extern WebServer server;
 extern WiFiClient wifiClient;
 extern PubSubClient mqtt;
+extern MqttPublisher mqttPublisher;
 
 extern Adafruit_SHT4x sht4;
 extern Adafruit_BMP280 bmp;
@@ -43,14 +45,7 @@ extern bool i2cDevices[128];
 // ---------------------------------------------------------
 // Motion sensors
 // ---------------------------------------------------------
-struct am312Status
-{
-  bool present = true;
-  bool motion = false;
-  bool lastMotion = false;
-  uint32_t lastMotionTs = 0;
-};
-extern am312Status am312;
+extern MotionInput am312;
 
 // Duty-cycle aggregator: accumulates *time* spent with motion=true vs the
 // total elapsed time, fed by read_motion_sensors() every loop() iteration
@@ -58,43 +53,11 @@ extern am312Status am312;
 // poll-fraction ("was motion true on N out of M samples taken every
 // SAMPLE_INTERVAL") scheme, which could miss pulses shorter than the poll
 // period entirely.
-struct AM312Agg
-{
-  uint32_t motionMs = 0;
-  uint32_t totalMs = 0;
-  void addInterval(bool motion, uint32_t ms)
-  {
-    if (motion) motionMs += ms;
-    totalMs += ms;
-  }
-  float fraction() const { return totalMs ? float(motionMs) / totalMs : 0.0f; }
-  void reset() { motionMs = totalMs = 0; }
-};
-extern AM312Agg am312Agg;
+extern MotionAggregator am312Agg;
 
-struct LD1030Status
-{
-  bool present = false;
-  bool motion = false;
-  bool lastMotion = false;
-  uint32_t lastMotionTs = 0;
-};
-extern LD1030Status ld1030;
+extern MotionInput ld1030;
 
-// See AM312Agg above — same duty-cycle scheme for the LD1030 channel.
-struct LD1030Agg
-{
-  uint32_t motionMs = 0;
-  uint32_t totalMs = 0;
-  void addInterval(bool motion, uint32_t ms)
-  {
-    if (motion) motionMs += ms;
-    totalMs += ms;
-  }
-  float fraction() const { return totalMs ? float(motionMs) / totalMs : 0.0f; }
-  void reset() { motionMs = totalMs = 0; }
-};
-extern LD1030Agg ld1030Agg;
+extern MotionAggregator ld1030Agg;
 
 // ---------------------------------------------------------
 // Live + smoothed sensor readings
@@ -118,23 +81,6 @@ struct AggMean
   void reset() { sum = 0; count = 0; }
 };
 
-struct AggMinMax
-{
-  float sum = 0;
-  float min = 1e6;
-  float max = -1e6;
-  uint32_t count = 0;
-  void add(float v)
-  {
-    sum += v;
-    count++;
-    if (v < min) min = v;
-    if (v > max) max = v;
-  }
-  float mean() const { return count ? sum / count : NAN; }
-  void reset() { sum = 0; min = 1e6; max = -1e6; count = 0; }
-};
-
 extern AggMinMax tempAgg, humAgg;
 extern AggMean presAgg, luxAgg, co2Agg;
 
@@ -144,7 +90,6 @@ extern AggMean presAgg, luxAgg, co2Agg;
 extern time_t aggStartTs;
 extern uint32_t lastSample;
 extern uint32_t lastAgg;
-extern uint32_t lastMqttTry;
 
 // ---------------------------------------------------------
 // WiFi state

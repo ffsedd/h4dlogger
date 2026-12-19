@@ -1,4 +1,4 @@
-#include "../wifi_power_retry.h"
+#include "../src/WifiPowerRetry.h"
 #include <cassert>
 int main() {
   WifiPowerRetry retry(3);

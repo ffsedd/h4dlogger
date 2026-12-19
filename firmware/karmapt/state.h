@@ -1,8 +1,9 @@
 #pragma once
 #include <Arduino.h>
+#include <H4DMotionInput.h>
 #include <WiFi.h>
 #include <Wire.h>
-#include <PubSubClient.h>
+#include <H4DMqttPublisher.h>
 #include <WebServer.h>
 #include <Adafruit_SHT4x.h>
 #include "config.h"
@@ -22,6 +23,7 @@
 extern WebServer server;
 extern WiFiClient wifiClient;
 extern PubSubClient mqtt;
+extern MqttPublisher mqttPublisher;
 
 extern Adafruit_SHT4x sht4;
 
@@ -40,38 +42,12 @@ extern bool i2cDevices[128];
 // ---------------------------------------------------------
 // Motion sensors
 // ---------------------------------------------------------
-struct pirStatus
-{
-  bool present = true;
-  bool motion = false;
-  bool lastMotion = false;
-  uint32_t lastMotionTs = 0;
-};
-extern pirStatus pir;
+extern MotionInput pir;
 
 // Accumulate the elapsed time in each sensor state between motion updates.
-struct MotionAggregator
-{
-  uint32_t motionMs = 0;
-  uint32_t totalMs = 0;
-  void addInterval(bool motion, uint32_t ms)
-  {
-    if (motion) motionMs += ms;
-    totalMs += ms;
-  }
-  float fraction() const { return totalMs ? float(motionMs) / totalMs : 0.0f; }
-  void reset() { motionMs = totalMs = 0; }
-};
 extern MotionAggregator pirAgg;
 
-struct RadarStatus
-{
-  bool present = false;
-  bool motion = false;
-  bool lastMotion = false;
-  uint32_t lastMotionTs = 0;
-};
-extern RadarStatus radar;
+extern MotionInput radar;
 
 extern MotionAggregator radarAgg;
 
@@ -92,23 +68,6 @@ extern float cpuTemp;
 // ---------------------------------------------------------
 // Aggregation helpers (5-minute publish window)
 // ---------------------------------------------------------
-struct AggMinMax
-{
-  float sum = 0;
-  float min = 1e6;
-  float max = -1e6;
-  uint32_t count = 0;
-  void add(float v)
-  {
-    sum += v;
-    count++;
-    if (v < min) min = v;
-    if (v > max) max = v;
-  }
-  float mean() const { return count ? sum / count : NAN; }
-  void reset() { sum = 0; min = 1e6; max = -1e6; count = 0; }
-};
-
 extern AggMinMax tempAgg, humAgg;
 
 // ---------------------------------------------------------
@@ -117,7 +76,6 @@ extern AggMinMax tempAgg, humAgg;
 extern time_t aggStartTs;
 extern uint32_t lastSample;
 extern uint32_t lastAgg;
-extern uint32_t lastMqttTry;
 
 // ---------------------------------------------------------
 // WiFi state

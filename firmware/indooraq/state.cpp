@@ -6,6 +6,7 @@
 WebServer server(80);
 WiFiClient wifiClient;
 PubSubClient mqtt(wifiClient);
+MqttPublisher mqttPublisher(mqtt, DEVICE_ID);
 
 Adafruit_SHT4x sht4;
 Adafruit_BMP280 bmp;
@@ -21,10 +22,10 @@ bool i2cDevices[128] = {false};
 // ---------------------------------------------------------
 // Motion sensors
 // ---------------------------------------------------------
-am312Status am312;
-AM312Agg am312Agg;
-LD1030Status ld1030;
-LD1030Agg ld1030Agg;
+MotionInput am312(true);
+MotionAggregator am312Agg;
+MotionInput ld1030;
+MotionAggregator ld1030Agg;
 
 // ---------------------------------------------------------
 // Live + smoothed sensor readings
@@ -49,7 +50,6 @@ AggMean presAgg, luxAgg, co2Agg;
 time_t aggStartTs = 0;
 uint32_t lastSample = 0;
 uint32_t lastAgg = 0;
-uint32_t lastMqttTry = 0;
 
 // ---------------------------------------------------------
 // WiFi state

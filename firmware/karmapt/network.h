@@ -1,17 +1,7 @@
 #pragma once
-#include <Arduino.h>
-#include <WiFi.h>
-
-struct WifiHotspots
-{
-  const char *ssid;
-  const char *password;
-};
-// The actual wifihotspots[] array is defined in wifi_secrets.h, which is
-// included only by network.cpp (it needs the array's real size for sizeof()).
+#include <H4DWifiConnection.h>
 
 bool connect_best_wifi(wifi_power_t power);
-bool wait_for_wifi(uint32_t timeout_ms = 15000);
 
 void wifi_watchdog();
 void WiFiEvent(WiFiEvent_t event);
@@ -22,5 +12,3 @@ void WiFiEvent(WiFiEvent_t event);
 // sequence has run. wifi_watchdog() then just raises a request flag instead
 // of calling connect_best_wifi() inline.
 void start_wifi_task();
-
-void sync_ntp_time();

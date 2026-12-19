@@ -9,9 +9,10 @@
 //   leds.h/.cpp - status LED (CO2 gradient + NTP/OTA indicators)
 //   motion.h/.cpp - motion sensors (AM312 PIR / LD1030 radar)
 //   sensors.h/.cpp - I2C sensors, filtering, aggregation feed
-//   network.h/.cpp - WiFi connect/watchdog + NTP sync
-//   mqtt.h/.cpp - MQTT connect + CSV publish
-//   ota.h/.cpp  - ArduinoOTA setup
+//   network.h/.cpp - WiFi configuration and watchdog
+//   H4DTimeSync.h - NTP sync
+//   mqtt.h/.cpp - device-specific MQTT aggregates
+//   H4DOta.h    - ArduinoOTA setup
 //   status.h/.cpp - system info printout + /data JSON for the web UI
 //   web.ino     - WebServer routes (dashboard HTML + /data)
 
@@ -28,8 +29,9 @@
 #include "motion.h"
 #include "sensors.h"
 #include "network.h"
+#include <H4DTimeSync.h>
 #include "mqtt.h"
-#include "ota.h"
+#include <H4DOta.h>
 #include "status.h"
 
 void startWeb(); // implemented in web.ino
@@ -129,7 +131,7 @@ void setup()
 
   // ---------- TIME ----------
   Serial.println("[BOOT] syncing NTP time...");
-  sync_ntp_time();
+  sync_ntp_time(TZ_INFO, NTP_SERVER, led_start_ntp_success_sequence);
   bootLog("ntp sync done");
 
   // ---------- NETWORK SERVICES ----------
@@ -139,7 +141,9 @@ void setup()
   startWeb(); // needs IP
   bootLog("web server started");
 
-  setupOTA(); // safest last
+  setupOTA(DEVICE_ID, otaInProgress,
+           []() { led_set(255, 255, 0); },
+           []() { led_set(0, 0, 255); }); // safest last
   bootLog("ota ready");
 
   setCpuFrequencyMhz(CPU_FREQ_MHZ);
@@ -165,7 +169,7 @@ void loop()
   wifi_watchdog();
 
   // ---------- MQTT ----------
-  connect_MQTT();
+  mqttPublisher.connect();
   mqtt.loop();
 
   // ---------- SENSORS ----------

@@ -9,9 +9,10 @@
 //   leds.h/.cpp - onboard error LED
 //   motion.h/.cpp - motion sensors (PIR / radar)
 //   sensors.h/.cpp - I2C sensors, filtering, aggregation feed
-//   network.h/.cpp - WiFi connect/watchdog + NTP sync
-//   mqtt.h/.cpp - MQTT connect + CSV publish
-//   ota.h/.cpp  - ArduinoOTA setup
+//   network.h/.cpp - WiFi configuration and watchdog
+//   H4DTimeSync.h - NTP sync
+//   mqtt.h/.cpp - device-specific MQTT aggregates
+//   H4DOta.h    - ArduinoOTA setup
 //   status.h/.cpp - system info printout + /data JSON for the web UI
 //   web.ino     - WebServer routes (dashboard HTML + /data)
 
@@ -24,8 +25,9 @@
 #include "sensors.h"
 #include "oled_ui.h"
 #include "network.h"
+#include <H4DTimeSync.h>
 #include "mqtt.h"
-#include "ota.h"
+#include <H4DOta.h>
 #include "status.h"
 #include "shelly.h"
 #include "rotary_encoder.h"
@@ -130,7 +132,7 @@ void setup()
 
   // ---------- TIME ----------
   Serial.println("[BOOT] syncing NTP time...");
-  sync_ntp_time();
+  sync_ntp_time(TZ_INFO, NTP_SERVER);
   bootLog("ntp sync done");
 
   // ---------- NETWORK SERVICES ----------
@@ -140,7 +142,7 @@ void setup()
   startWeb(); // needs IP
   bootLog("web server started");
 
-  setupOTA(); // safest last
+  setupOTA(DEVICE_ID, otaInProgress); // safest last
   bootLog("ota ready");
 
   start_shelly_task();
@@ -197,7 +199,7 @@ void loop()
   wifi_watchdog();
 
   // ---------- MQTT ----------
-  connect_MQTT();
+  mqttPublisher.connect();
   mqtt.loop();
 
   // ---------- SENSORS ----------

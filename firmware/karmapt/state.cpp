@@ -7,6 +7,7 @@
 WebServer server(80);
 WiFiClient wifiClient;
 PubSubClient mqtt(wifiClient);
+MqttPublisher mqttPublisher(mqtt, DEVICE_ID);
 
 Adafruit_SHT4x sht4;
 
@@ -19,9 +20,9 @@ bool i2cDevices[128] = {false};
 // ---------------------------------------------------------
 // Motion sensors
 // ---------------------------------------------------------
-pirStatus pir;
+MotionInput pir(true);
 MotionAggregator pirAgg;
-RadarStatus radar;
+MotionInput radar;
 MotionAggregator radarAgg;
 
 // ---------------------------------------------------------
@@ -48,7 +49,6 @@ AggMinMax tempAgg, humAgg;
 time_t aggStartTs = 0;
 uint32_t lastSample = 0;
 uint32_t lastAgg = 0;
-uint32_t lastMqttTry = 0;
 
 // ---------------------------------------------------------
 // WiFi state

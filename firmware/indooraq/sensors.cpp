@@ -1,4 +1,5 @@
 #include <Wire.h>
+#include <H4DFilters.h>
 #include "sensors.h"
 #include "config.h"
 #include "state.h"
@@ -9,34 +10,12 @@
 // EMA instances directly, only the smoothed values in state.h)
 ////////////////////////////////////////////////////////////
 
-struct EMA
-{
-  float tau, value;
-  EMA(float tau_sec) : tau(tau_sec), value(NAN) {}
-  float update(float v, float dt)
-  {
-    float a = dt / (tau + dt);
-    if (isnan(value))
-      value = v;
-    else
-      value += a * (v - value);
-    return value;
-  }
-};
-
 static EMA tempLPF(10.0f), humLPF(10.0f), luxLPF(5.0f), co2LPF(5.0f);
 static EMA tempGradLPF(120.0f), humGradLPF(120.0f), co2GradLPF(180.0f);
 
 static float tempHist[3] = {NAN, NAN, NAN};
 static float humHist[3] = {NAN, NAN, NAN};
 static float co2Hist[3] = {NAN, NAN, NAN};
-
-static inline void push3(float *h, float v)
-{
-  h[0] = h[1];
-  h[1] = h[2];
-  h[2] = v;
-}
 
 ////////////////////////////////////////////////////////////
 // I2C DISCOVERY
