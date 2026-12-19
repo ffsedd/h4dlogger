@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync(__dirname + '/dashboard.js', 'utf8');
-const {chartBounds, nearestSample, metricValue, absoluteHumidity, METRICS, ROOMS, supports} =
-  vm.runInNewContext(source.replace(/setup\(\);\s*$/, '({chartBounds, nearestSample, metricValue, absoluteHumidity, METRICS, ROOMS, supports})'));
+const {chartBounds, nearestSample, metricValue, absoluteHumidity, heatingSample, heatingAt, drawLine, METRICS, ROOMS, supports} =
+  vm.runInNewContext(source.replace(/setup\(\);\s*$/, '({chartBounds, nearestSample, metricValue, absoluteHumidity, heatingSample, heatingAt, drawLine, METRICS, ROOMS, supports})'));
 const byKey = key => METRICS.find(metric => metric.key === key);
 const temp = byKey('temp');
 const bounds = chartBounds(temp, [21.1, 21.3]);
@@ -30,7 +30,7 @@ assert.equal(nearestSample(points, 70000, temp), null);
 const ktemp = ROOMS.find(room => room.id === 'ktemp');
 assert.ok(ktemp);
 assert.equal(METRICS.filter(m => supports(ktemp, m.key)).map(m => m.key).join(','),
-  'temp,hum,abs_hum,pir_motion,radar_motion,wifi_rssi,cpu_temp,heap');
+  'temp,heating,hum,abs_hum,pir_motion,radar_motion,wifi_rssi,cpu_temp,heap');
 assert.equal(metricValue({pir_motion:0}, byKey('pir_motion')), 0);
 assert.equal(metricValue({radar_motion:1}, byKey('radar_motion')), 1);
 assert.equal(metricValue({temp:null}, temp), null);
@@ -43,3 +43,36 @@ for (const data of [null, {temp:null, hum:50}, {temp:20, hum:null},
                     {temp:20, hum:101}, {temp:20, hum:50, temp_valid:false}]) {
   assert.equal(absoluteHumidity(data), null);
 }
+
+assert.equal(ROOMS.filter(r => supports(r, 'heating')).length, 1);
+const active = {temp:23.42, temp_valid:true, heating_slope:-0.025, heating_activity:'active',
+  active_limit:25, idle_limit:22, temperature_demand:'permit', shelly_ok:true, shelly_relay:false};
+const heat = heatingSample(active);
+assert.equal(heat.preset, 25);
+assert.equal(heat.actual, 23.42);
+assert.equal(heat.slope, -0.025);
+assert.equal(heat.relay, 'off');
+assert.equal(heat.demand, 'permit');
+const idle = heatingSample({...active, heating_activity:'idle', temperature_demand:'inhibit',
+  heating_slope:0, shelly_relay:true});
+assert.equal(idle.preset, 22);
+assert.equal(idle.slope, 0);
+assert.equal(idle.relay, 'on');
+assert.equal(heatingSample({temp:23}).slope, null);
+assert.equal(heatingSample({...active, shelly_relay:null}).relay, null);
+const invalid = heatingSample({...active, temp_valid:false, shelly_ok:false});
+for (const key of ['actual','slope','demand','relay']) assert.equal(invalid[key], null);
+
+const history = [{time:0,data:{heating:heat}}, {time:10000,data:{heating:idle}},
+  {time:20000,data:null}, {time:30000,data:{heating:heat}}];
+assert.equal(heatingAt(history, 9999).mode, 'active');
+assert.equal(heatingAt(history, 10000).demand, 'inhibit');
+assert.equal(heatingAt(history, 20000), null);
+assert.equal(heatingAt(history, 47000), null);
+
+// Draw the change vertically at the observation and break the line on a missed poll.
+const path = [];
+const ctx = {setLineDash(){}, beginPath(){}, arc(){}, fill(){}, stroke(){},
+  moveTo(x,y){ path.push(['move',x,y]); }, lineTo(x,y){ path.push(['line',x,y]); }};
+drawLine(ctx, history, t=>t, v=>v, 'black', d=>d?.heating.preset, true);
+assert.deepEqual(path.slice(2,5), [['line',10000,25],['line',10000,22],['move',30000,25]]);

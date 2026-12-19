@@ -6,10 +6,11 @@ const ROOMS = [
   {id:'kitchen', label:'Kitchen', color:'#bc532e'},
   {id:'ktemp', label:'Ktemp', color:'#913b92', excluded:['co2','pres','lux']}
 ];
-const supports = (room, key) => !room.excluded?.includes(key);
+const supports = (room, key) => key === 'heating' ? room.id === 'ktemp' : !room.excluded?.includes(key);
 const METRICS = [
   {key:'co2', label:'Carbon dioxide', unit:'ppm', span:400},
   {key:'temp', label:'Temperature', unit:'°C', span:2},
+  {key:'heating', label:'KarmaPT heating', unit:'°C', span:1},
   {key:'hum', label:'Relative humidity', unit:'%', span:6},
   {key:'abs_hum', label:'Absolute humidity', unit:'g/m³', span:2},
   {key:'pres', label:'Pressure', unit:'hPa', span:6},
@@ -46,6 +47,29 @@ function metricValue(data, metric) {
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return null;
   if ((metric.key === 'co2' || metric.key === 'pres') && raw <= 0) return null;
   return metric.value ? metric.value(raw) : raw;
+}
+
+const HEATING = [
+  {id:'actual', label:'Actual', color:'#913b92'},
+  {id:'preset', label:'Preset', color:'#28485e'},
+  {id:'slope', label:'°C/min', color:'#007a72'},
+  {id:'demand', label:'Demand', color:'#924416'},
+  {id:'relay', label:'Relay', color:'#345fa8'},
+  {id:'mode', label:'Mode', color:'#217663'}
+];
+
+function heatingSample(data) {
+  const valid = data.temp_valid !== false && Number.isFinite(data.temp);
+  const mode = ['active','idle'].includes(data.heating_activity) ? data.heating_activity : null;
+  const limit = mode && data[mode + '_limit'];
+  return {
+    actual: valid ? data.temp : null,
+    preset: Number.isFinite(limit) ? limit : null,
+    slope: valid && Number.isFinite(data.heating_slope) ? data.heating_slope : null,
+    demand: valid && ['permit','inhibit'].includes(data.temperature_demand) ? data.temperature_demand : null,
+    relay: data.shelly_ok && typeof data.shelly_relay === 'boolean' ? (data.shelly_relay ? 'on' : 'off') : null,
+    mode
+  };
 }
 
 function setup() {
@@ -88,8 +112,9 @@ function setup() {
     heading.append(title,unit); card.appendChild(heading);
     const readings = document.createElement('div'); readings.className='chart-readings';
     const roomReadings = {};
-    for (const room of ROOMS) {
-      if (!supports(room, metric.key)) continue;
+    const heating = metric.key === 'heating';
+    if (heating) card.classList.add('heating');
+    for (const room of heating ? HEATING : ROOMS.filter(r => supports(r, metric.key))) {
       const reading = document.createElement('div'); reading.className='chart-reading';
       reading.style.setProperty('--room', room.color);
       const name = document.createElement('span'); name.className='chart-reading-name'; name.textContent=room.label;
@@ -200,6 +225,7 @@ async function poll(room) {
     if (!data || data.device !== room.id) throw new Error('Unexpected logger identity');
     const now = Date.now();
     data.abs_hum = absoluteHumidity(data);
+    if (room.id === 'ktemp') data.heating = heatingSample(data);
     current.data = data; current.lastSeen = now; current.online = true;
     current.history.push({time:now, data});
   } catch (_) {
@@ -295,6 +321,17 @@ function selectTime(time) {
       cursor.classList.toggle('flip', fraction > 0.65);
       plot.timeLabel.textContent = preciseClock.format(time);
     }
+    if (metric.key === 'heating') {
+      const sample = time === null
+        ? (state.ktemp.online ? state.ktemp.data.heating : null)
+        : heatingAt(series[0]?.points ?? [], time);
+      for (const {id} of HEATING) {
+        const cell = roomReadings[id], value = sample?.[id];
+        cell.reading.hidden = !series.length;
+        cell.value.textContent = typeof value === 'number' ? format(value, id === 'slope' ? 3 : 1) : value ?? '—';
+      }
+      continue;
+    }
     for (const [id, cell] of Object.entries(roomReadings)) cell.reading.hidden = !state[id].visible;
     for (const {room, points} of series) {
       const current = state[room.id];
@@ -308,6 +345,48 @@ function selectTime(time) {
   }
 }
 
+// Discrete states hold from their observation until the next poll or a gap.
+function heatingAt(points, time) {
+  for (let i = points.length - 1; i >= 0; --i) {
+    const point = points[i];
+    if (point.time <= time)
+      return time - point.time <= INTERVAL * 1.6 ? point.data?.heating ?? null : null;
+  }
+  return null;
+}
+
+function drawHeating(ctx, points, xFor, now, top, bottom, right) {
+  const tempBottom = bottom - 110, zero = tempBottom + 36;
+  const peak = Math.max(0.01, ...points.map(p => Math.abs(p.data?.heating?.slope ?? 0)));
+  const slopeY = v => zero - 26 * v / peak;
+  ctx.save();
+  ctx.fillStyle = '#506677';
+  for (const [text,y] of [[format(peak,3),zero-26],['°C/min',zero],[format(-peak,3),zero+26],['Relay',bottom-30],['Mode',bottom-10]])
+    ctx.fillText(text, LEFT-6, y, LEFT-8);
+  ctx.beginPath(); ctx.moveTo(LEFT,zero); ctx.lineTo(right,zero); ctx.stroke();
+  points.forEach(({time,data}, i) => {
+    const h = data?.heating;
+    if (!h) return;
+    const end = Math.min(points[i+1]?.time ?? now, time + INTERVAL * 1.6);
+    const x = xFor(time), width = xFor(end)-x;
+    if (h.demand) {
+      ctx.fillStyle = h.demand === 'permit' ? '#f5ae453d' : '#80b4dc38';
+      ctx.fillRect(x, top, width, tempBottom-top);
+    }
+    if (h.relay) {
+      ctx.fillStyle = h.relay === 'on' ? '#345fa8' : '#dde5ec';
+      ctx.fillRect(x, bottom-36, width, 12);
+    }
+    if (h.mode) {
+      ctx.fillStyle = h.mode === 'active' ? '#217663' : '#dde5ec';
+      ctx.fillRect(x, bottom-16, width, 12);
+    }
+  });
+  drawLine(ctx, points, xFor, slopeY, HEATING[2].color, d => d?.heating?.slope);
+  ctx.restore();
+  return tempBottom;
+}
+
 function drawChart(metric) {
   const {canvas, empty, thresholdNote, series} = plots[metric.key];
   const {now, from} = timeline;
@@ -319,12 +398,19 @@ function drawChart(metric) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   ctx.scale(ratio, ratio);
-  const top = 14, bottom = height - 29, right = width - RIGHT;
+  const top = 14, right = width - RIGHT, heating = metric.key === 'heating';
+  let bottom = height - 29;
   const xFor = t => LEFT + (t - from) / (now - from) * (right - LEFT);
   const values = [];
   for (const {points} of series) for (const point of points) {
-    const value = metricValue(point.data, metric);
-    if (value !== null) values.push(value);
+    if (heating) {
+      const h = point.data?.heating;
+      if (h?.actual != null) values.push(h.actual);
+      if (h?.preset != null) values.push(h.preset);
+    } else {
+      const value = metricValue(point.data, metric);
+      if (value !== null) values.push(value);
+    }
   }
   empty.textContent = values.length ? '' : series.length ? 'Waiting for data' :
     ROOMS.some(room => state[room.id].visible) ? 'Unavailable on selected devices' : 'Select a room to see its data';
@@ -365,12 +451,16 @@ function drawChart(metric) {
     return;
   }
 
+  if (heating) {
+    bottom = drawHeating(ctx, series[0].points, xFor, now, top, bottom, right);
+    thresholdNote.textContent = 'Amber = permit · Pale blue = inhibit · Blue = relay on · Green = active · Gray = off or idle · Gaps = unknown. Relay feedback can lag and does not indicate burner operation.';
+  }
   const {min, max, step} = chartBounds(metric, values);
   const yFor = v => bottom - (v - min) / (max - min) * (bottom - top);
   for (let tick = min; tick <= max; tick += step) {
     const y = yFor(tick);
     ctx.beginPath(); ctx.moveTo(LEFT, y); ctx.lineTo(right, y); ctx.stroke();
-    ctx.fillText(String(tick), LEFT - 7, y);
+    ctx.fillText(String(+tick.toFixed(3)), LEFT - 7, y);
   }
   if (metric.key === 'co2') {
     const groups = thresholdGroups(series);
@@ -390,27 +480,41 @@ function drawChart(metric) {
     ctx.restore();
   }
 
-  for (const {room, points} of series) {
-    ctx.strokeStyle = ctx.fillStyle = room.color;
-    ctx.lineWidth = 2;
-    ctx.lineJoin = ctx.lineCap = 'round';
-    ctx.beginPath();
-    let last = null;
-    for (const point of points) {
-      const value = metricValue(point.data, metric);
-      if (value === null) { last = null; continue; }
-      const x = xFor(point.time), y = yFor(value);
-      if (!last || point.time - last.time > INTERVAL * 2) {
-        ctx.moveTo(x, y);
-        ctx.lineTo(x, y);
-      } else ctx.lineTo(x, y);
-      last = {x, y, time:point.time};
+  if (heating) {
+    const points = series[0].points;
+    drawLine(ctx, points, xFor, yFor, HEATING[1].color, d => d?.heating?.preset, true);
+    drawLine(ctx, points, xFor, yFor, HEATING[0].color, d => d?.heating?.actual);
+  } else {
+    for (const {room, points} of series)
+      drawLine(ctx, points, xFor, yFor, room.color, d => metricValue(d, metric));
+  }
+}
+
+function drawLine(ctx, points, xFor, yFor, color, read, stepped = false) {
+  const gap = INTERVAL * (stepped ? 1.6 : 2);
+  ctx.setLineDash(stepped ? [6,4] : []);
+  ctx.strokeStyle = ctx.fillStyle = color;
+  ctx.lineWidth = 2;
+  ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.beginPath();
+  let last = null;
+  for (const point of points) {
+    const value = read(point.data);
+    if (value == null) { last = null; continue; }
+    const x = xFor(point.time), y = yFor(value);
+    if (!last || point.time - last.time > gap) {
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, y);
+    } else {
+      if (stepped) ctx.lineTo(x, last.y);
+      ctx.lineTo(x, y);
     }
-    ctx.stroke();
-    if (last) {
-      ctx.beginPath(); ctx.arc(last.x, last.y, 3.5, 0, 2*Math.PI); ctx.fill();
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
-    }
+    last = {x, y, time:point.time};
+  }
+  ctx.stroke();
+  if (last) {
+    ctx.beginPath(); ctx.arc(last.x, last.y, 3.5, 0, 2*Math.PI); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
   }
 }
 setup();

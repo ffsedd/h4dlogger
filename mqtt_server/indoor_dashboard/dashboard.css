@@ -81,3 +81,5 @@ footer { border-top: 1px solid #ccd8e2; margin-top: 22px; padding-top: 12px; col
   .chart-readings { justify-content: space-between; gap: 5px; }
   .chart-reading { flex-direction: column; gap: 2px; }
 }
+.chart-card.heating { grid-column: 1 / -1; }
+.chart-card.heating canvas { height: clamp(310px, 40vh, 410px); }

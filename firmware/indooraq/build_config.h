@@ -1,3 +1,3 @@
 #pragma once
-#define DEVICE_ID "playroom"
+#define DEVICE_ID "bedroom"
 #define WIFI_TX_LIMITS WIFI_POWER_8_5dBm, WIFI_POWER_7dBm, WIFI_POWER_11dBm, WIFI_POWER_5dBm, WIFI_POWER_13dBm, WIFI_POWER_15dBm,

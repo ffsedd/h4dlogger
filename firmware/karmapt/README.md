@@ -142,14 +142,18 @@ state as `heating_activity`. If neither sensor is configured, it remains active.
 
 ## Heating history over MQTT
 
-After each sensor sample (normally every two seconds), the logger publishes
-a snapshot if the state changed or five minutes have elapsed. Topics use
+The logger publishes on demand changes, including between sensor samples.
+At each sample (normally every two seconds), it also sends a snapshot if
+any heating state changed or 60 seconds have elapsed since the last send.
+Temperature and slope changes alone do not trigger extra messages. Topics use
 `<device>/heating/<metric>` and the existing `timestamp,value` format.
 The timestamp marks the observation. Sensor aggregates still use their
 window midpoint.
 
 | Metric | Meaning |
 |---|---|
+| `temp` | Latest valid SHT40 temperature in °C used for the decision |
+| `slope` | Smoothed temperature trend in °C/min, available after three valid samples. Also exposed as `heating_slope` on `/data` |
 | `preset` | Inhibit threshold in °C for the current activity mode |
 | `active` | 1 for active, 0 for idle |
 | `inhibit` | Local decision, 1 for inhibit and 0 for permit. Omitted if unavailable |

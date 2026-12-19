@@ -32,6 +32,11 @@ public:
   float gradient = 0;
   AggMinMax aggregate;
 
+  float slopePerMinute() const
+  {
+    return isfinite(history[0]) ? gradient * 60.0f : NAN;
+  }
+
   void update(float reading, uint32_t now)
   {
     if (!isfinite(reading))

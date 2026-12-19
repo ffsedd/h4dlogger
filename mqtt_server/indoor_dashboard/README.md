@@ -2,6 +2,15 @@
 
 A browser-only dashboard for the three IndoorAQ loggers and the Ktemp thermostat. Ktemp contributes temperature, relative humidity, PIR and radar motion, Wi-Fi signal, CPU temperature and free heap. OpenWrt serves the page and proxies each `/data` request through a small CGI script. No database, background service, external chart library or package installation is required when `uhttpd` and `uclient-fetch` are present. Samples are held in browser memory for at most one hour and are lost when the page closes or reloads.
 
+The KarmaPT heating chart uses the same ten-second live polls and cursor as
+the room charts. The solid line shows measured temperature and the dashed
+step line shows the selected inhibit limit. Background shading shows local
+demand. The trend uses `heating_slope` in °C/min from updated firmware.
+Separate strips show the last healthy Shelly relay report and active/idle
+mode. Relay feedback can lag and cannot establish burner activity.
+Missing polls leave gaps. For exact decision timestamps use the MQTT heating
+snapshots, since the browser can miss changes between polls.
+
 The absolute humidity chart shows grams of water vapor per cubic meter (g/m³).
 The browser calculates it for all four devices from temperature and relative
 humidity in the same response, using the formula in `src/h4dlogger/metrics.py`.

@@ -63,6 +63,7 @@ String jsonData()
            "\"device\":\"%s\","
            "\"ssid\":\"%s\","
            "\"temp\":%s,\"hum\":%s,\"temp_valid\":%s,\"temp_age_ms\":%s,"
+           "\"heating_slope\":%s,"
            "\"heating_activity\":\"%s\",\"active_limit\":%.1f,\"idle_limit\":%.1f,"
            "\"temperature_demand\":\"%s\",\"shelly_ok\":%s,"
            "\"shelly_accepted\":\"%s\",\"shelly_relay\":%s,"
@@ -83,6 +84,7 @@ String jsonData()
            DEVICE_ID,
            WiFi.SSID().c_str(),
            tempJson, humJson, tempValid ? "true" : "false", tempAgeJson,
+           JsonNumber(tempValid ? tempFilter.slopePerMinute() : NAN, 3).text,
            heatingActivity.activity() == HeatingActivity::active ? "active" : "idle",
            temperatureSettings.inhibit(HeatingActivity::active), temperatureSettings.inhibit(HeatingActivity::idle),
            demandJson, shelly.healthy ? "true" : "false", acceptedJson, relayJson,

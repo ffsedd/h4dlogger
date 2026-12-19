@@ -187,6 +187,7 @@ void loop()
   ArduinoOTA.handle();
   expire_temperature();
 
+  const auto previousDemand = temperatureControl.demand();
   // Drain latched motion before computing and sending the current demand.
   const bool motion = read_motion_sensors();
   update_encoder();
@@ -204,13 +205,15 @@ void loop()
   mqtt.loop();
 
   // ---------- SENSORS ----------
-  if (!otaInProgress && (now - lastSample >= SAMPLE_INTERVAL))
+  const bool sampleDue = !otaInProgress && now - lastSample >= SAMPLE_INTERVAL;
+  if (sampleDue)
   {
     lastSample = now;
     read_sensors();
     update_heater_control();
-    publish_heating_state();
   }
+  if (sampleDue || temperatureControl.demand() != previousDemand)
+    publish_heating_state();
 
   if (!otaInProgress && aggWindow.due(millis(), AGG_INTERVAL))
     publish_Agg_values();

@@ -21,14 +21,21 @@ void publish_heating_state()
       ? temperatureControl.demand() : TemperatureDemand::unavailable;
   const auto current = heating_telemetry(temperatureSettings, heatingActivity.activity(),
                                          demand, shelly_status());
-  if (sent && current == previous && now - lastSent < AGG_INTERVAL) return;
+  constexpr uint32_t HEATING_INTERVAL_MS = 60000;
+  if (sent && current == previous && now - lastSent < HEATING_INTERVAL_MS) return;
 
   // Timestamp the observation, independent of the sensor aggregation window.
   bool ok = mqttPublisher.sendCSV(timestamp, "heating", "preset", current.preset_tenths / 10.0f);
   ok &= mqttPublisher.sendCSV(timestamp, "heating", "active", current.activity == HeatingActivity::active);
   ok &= mqttPublisher.sendCSV(timestamp, "heating", "available", current.available);
   if (current.demand != TemperatureDemand::unavailable)
+  {
     ok &= mqttPublisher.sendCSV(timestamp, "heating", "inhibit", current.demand == TemperatureDemand::inhibit);
+    ok &= mqttPublisher.sendCSV(timestamp, "heating", "temp", temp);
+    const float slope = tempFilter.slopePerMinute();
+    if (isfinite(slope))
+      ok &= mqttPublisher.sendCSV(timestamp, "heating", "slope", slope);
+  }
   if (current.relay >= 0)
     ok &= mqttPublisher.sendCSV(timestamp, "heating", "relay", current.relay);
 
