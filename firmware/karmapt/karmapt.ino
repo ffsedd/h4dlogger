@@ -209,6 +209,7 @@ void loop()
     lastSample = now;
     read_sensors();
     update_heater_control();
+    publish_heating_state();
   }
 
   if (!otaInProgress && aggWindow.due(millis(), AGG_INTERVAL))

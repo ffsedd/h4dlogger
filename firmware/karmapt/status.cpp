@@ -5,7 +5,7 @@
 #include "leds.h"
 #include "motion.h"
 #include "shelly.h"
-#include <esp_wifi.h>
+#include <H4DWifiConnection.h>
 
 void print_sysinfo()
 {
@@ -58,11 +58,6 @@ String jsonData()
   }
   if (temperatureValidity.has_sample())
     snprintf(tempAgeJson, sizeof(tempAgeJson), "%lu", (unsigned long)temperatureValidity.age_ms(now));
-  int8_t txPowerQuarterDbm;
-  char txPowerJson[16] = "null";
-  if (esp_wifi_get_max_tx_power(&txPowerQuarterDbm) == ESP_OK)
-    snprintf(txPowerJson, sizeof(txPowerJson), "%.2f", txPowerQuarterDbm / 4.0);
-
   snprintf(buf, sizeof(buf),
            "{"
            "\"device\":\"%s\","
@@ -104,7 +99,7 @@ String jsonData()
            WiFi.RSSI(),
            WiFi.channel(),
            WiFi.BSSIDstr().c_str(),
-           txPowerJson,
+           JsonNumber(wifi_tx_power_dbm()).text,
            JsonNumber(cpuTemp).text,
            ESP.getCpuFreqMHz(),
            ESP.getFreeHeap(),

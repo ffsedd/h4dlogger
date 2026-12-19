@@ -1,6 +1,11 @@
 # Indoor live dashboard for OpenWrt
 
-A browser-only dashboard for the three IndoorAQ loggers and the Ktemp thermostat. Ktemp contributes temperature, humidity, PIR and radar motion, Wi-Fi signal, CPU temperature and free heap. OpenWrt serves the page and proxies each `/data` request through a small CGI script. No database, background service, external chart library or package installation is required when `uhttpd` and `uclient-fetch` are present. Samples are held in browser memory for at most one hour and are lost when the page closes or reloads.
+A browser-only dashboard for the three IndoorAQ loggers and the Ktemp thermostat. Ktemp contributes temperature, relative humidity, PIR and radar motion, Wi-Fi signal, CPU temperature and free heap. OpenWrt serves the page and proxies each `/data` request through a small CGI script. No database, background service, external chart library or package installation is required when `uhttpd` and `uclient-fetch` are present. Samples are held in browser memory for at most one hour and are lost when the page closes or reloads.
+
+The absolute humidity chart shows grams of water vapor per cubic meter (g/m³).
+The browser calculates it for all four devices from temperature and relative
+humidity in the same response, using the formula in `src/h4dlogger/metrics.py`.
+Missing or invalid inputs leave gaps.
 
 ## Configure
 

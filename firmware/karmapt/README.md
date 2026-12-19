@@ -71,6 +71,10 @@ All general-purpose GPIO pins support PWM output.
 - ESP32-C3 supports flexible pin multiplexing; interfaces can be remapped.
 - Avoid strapping pins for critical peripherals when possible.
 - Onboard LED is inverted logic (**LOW = ON**).
+  It stays on through setup, then flashes once briefly every 10 seconds when healthy.
+  Errors repeat every 2 seconds, with 150 ms on and 150 ms off per flash.
+  In priority order, **3 flashes** mean Wi-Fi disconnected, **2** mean MQTT
+  disconnected, and **4** mean a sensor initialization failure or other reported error.
 
 ## Radar motion sensor
 
@@ -135,6 +139,27 @@ either configured sensor selects active heating for the configured interval
 (currently 20 minutes); after inactivity the firmware selects idle. Active inhibits at 25.0 °C and permits at 24.5 °C;
 idle inhibits at 22.0 °C and permits at 21.5 °C. `/data` reports the selected
 state as `heating_activity`. If neither sensor is configured, it remains active.
+
+## Heating history over MQTT
+
+After each sensor sample (normally every two seconds), the logger publishes
+a snapshot if the state changed or five minutes have elapsed. Topics use
+`<device>/heating/<metric>` and the existing `timestamp,value` format.
+The timestamp marks the observation. Sensor aggregates still use their
+window midpoint.
+
+| Metric | Meaning |
+|---|---|
+| `preset` | Inhibit threshold in °C for the current activity mode |
+| `active` | 1 for active, 0 for idle |
+| `inhibit` | Local decision, 1 for inhibit and 0 for permit. Omitted if unavailable |
+| `relay` | Last reported Shelly output, 1 on or 0 off. Omitted when unknown |
+| `available` | 1 when the temperature decision is valid and the last healthy Shelly reply acknowledged that demand, otherwise 0 |
+
+An acknowledged request does not guarantee relay position or actual burner
+operation. Relay data comes from the existing Shelly task and can lag a
+change. Treat missing fields as unknown. Disconnected periods are not
+backfilled. A partial publish triggers another snapshot on the next sample.
 
 ## Rotary encoder
 

@@ -1,6 +1,42 @@
 #include "mqtt.h"
+#include <H4DWifiConnection.h>
+#include "heating_telemetry.h"
 #include "config.h"
 #include "state.h"
+
+void publish_heating_state()
+{
+  static HeatingTelemetry previous{};
+  static uint32_t lastSent = 0;
+  static bool sent = false;
+  const time_t timestamp = time(nullptr);
+  // Reject unsynchronized wall time (before 2025-01-01 UTC).
+  if (!WiFi.isConnected() || !mqtt.connected() || otaInProgress || timestamp < 1735689600) {
+    sent = false;
+    return;
+  }
+
+  const uint32_t now = millis();
+  const TemperatureDemand demand = temperatureValidity.is_valid(now, TEMPERATURE_STALE_MS)
+      ? temperatureControl.demand() : TemperatureDemand::unavailable;
+  const auto current = heating_telemetry(temperatureSettings, heatingActivity.activity(),
+                                         demand, shelly_status());
+  if (sent && current == previous && now - lastSent < AGG_INTERVAL) return;
+
+  // Timestamp the observation, independent of the sensor aggregation window.
+  bool ok = mqttPublisher.sendCSV(timestamp, "heating", "preset", current.preset_tenths / 10.0f);
+  ok &= mqttPublisher.sendCSV(timestamp, "heating", "active", current.activity == HeatingActivity::active);
+  ok &= mqttPublisher.sendCSV(timestamp, "heating", "available", current.available);
+  if (current.demand != TemperatureDemand::unavailable)
+    ok &= mqttPublisher.sendCSV(timestamp, "heating", "inhibit", current.demand == TemperatureDemand::inhibit);
+  if (current.relay >= 0)
+    ok &= mqttPublisher.sendCSV(timestamp, "heating", "relay", current.relay);
+
+  // A partial send triggers a fresh snapshot on the next sample.
+  sent = ok;
+  previous = current;
+  lastSent = now;
+}
 
 ////////////////////////////////////////////////////////////
 // PUBLISH AGGREGATED DATA
@@ -46,6 +82,7 @@ void publish_Agg_values()
 
   // ---------- System ----------
   mqttPublisher.sendCSV(ts_center, "system", "wifi_rssi", WiFi.RSSI());
+  mqttPublisher.sendCSV(ts_center, "system", "wifi_tx_power", wifi_tx_power_dbm());
   mqttPublisher.sendCSV(ts_center, "system", "heap", ESP.getFreeHeap());
   mqttPublisher.sendCSV(ts_center, "system", "heap_min", ESP.getMinFreeHeap());
   mqttPublisher.sendCSV(ts_center, "system", "uptime", millis() / 1000.0f);

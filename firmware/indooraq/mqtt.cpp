@@ -1,4 +1,5 @@
 #include "mqtt.h"
+#include <H4DWifiConnection.h>
 #include "config.h"
 #include "state.h"
 
@@ -54,6 +55,7 @@ void publish_Agg_values()
 
   // ---------- System ----------
   mqttPublisher.sendCSV(ts_center, "system", "wifi_rssi", WiFi.RSSI());
+  mqttPublisher.sendCSV(ts_center, "system", "wifi_tx_power", wifi_tx_power_dbm());
   mqttPublisher.sendCSV(ts_center, "system", "heap", ESP.getFreeHeap());
   mqttPublisher.sendCSV(ts_center, "system", "heap_min", ESP.getMinFreeHeap());
   mqttPublisher.sendCSV(ts_center, "system", "uptime", millis() / 1000.0f);

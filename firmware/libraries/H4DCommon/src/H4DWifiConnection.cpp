@@ -1,4 +1,11 @@
 #include "H4DWifiConnection.h"
+#include <esp_wifi.h>
+
+float wifi_tx_power_dbm()
+{
+  int8_t quarterDbm;
+  return esp_wifi_get_max_tx_power(&quarterDbm) == ESP_OK ? quarterDbm / 4.0f : NAN;
+}
 
 struct WifiSelection
 {

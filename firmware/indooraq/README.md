@@ -71,6 +71,10 @@ All general-purpose GPIO pins support PWM output.
 - ESP32-C3 supports flexible pin multiplexing; interfaces can be remapped.
 - Avoid strapping pins for critical peripherals when possible.
 - Onboard LED is inverted logic (**LOW = ON**).
+  It stays on through setup, then flashes once briefly every 10 seconds when healthy.
+  Errors repeat every 2 seconds, with 150 ms on and 150 ms off per flash.
+  In priority order, **3 flashes** mean Wi-Fi disconnected, **2** mean MQTT
+  disconnected, and **4** mean a sensor initialization failure or other reported error.
 
 ## LD1030 radar motion sensor
 

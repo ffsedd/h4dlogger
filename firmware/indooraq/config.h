@@ -10,7 +10,7 @@
 #define MQTT_PORT 1883
 
 // ======================= LOAD CONFIG ===============================
-#include "build_config.h" // contains DEVICE_ID
+#include "build_config.h" // DEVICE_ID and WIFI_TX_LIMITS
 
 // ======================
 // LED pins
@@ -30,7 +30,7 @@ constexpr uint32_t PWM_FREQ = 200;   // PWM frequency (Hz)
 // Onboard status LED (single color, active LOW)
 // ======================
 // GPIO8 — free in this project (I2C is remapped to 6/7 below, not the
-// default 8/9), used to blink out a 4-bit error code. See leds.cpp.
+// default 8/9), used to flash the system status. See leds.cpp.
 constexpr gpio_num_t PIN_ONBOARD_LED = GPIO_NUM_8;
 
 // ======================
@@ -74,13 +74,7 @@ constexpr gpio_num_t PIN_I2C_SCL = GPIO_NUM_6;
 // ======================
 // WiFi settings
 // ======================
-// Start with the known-working setting, then try these limits on failed retries.
-constexpr wifi_power_t WIFI_POWER_LEVELS[] = {
-    WIFI_POWER_8_5dBm, WIFI_POWER_11dBm, WIFI_POWER_13dBm,
-    WIFI_POWER_15dBm, WIFI_POWER_17dBm, WIFI_POWER_18_5dBm,
-    WIFI_POWER_19dBm, WIFI_POWER_19_5dBm, WIFI_POWER_20dBm,
-    WIFI_POWER_20_5dBm, WIFI_POWER_21dBm, WIFI_POWER_7dBm,
-    WIFI_POWER_5dBm, WIFI_POWER_2dBm, WIFI_POWER_MINUS_1dBm};
+constexpr wifi_power_t WIFI_POWER_LEVELS[] = {WIFI_TX_LIMITS};
 constexpr bool WIFI_SLEEP = true;
 
 // ======================

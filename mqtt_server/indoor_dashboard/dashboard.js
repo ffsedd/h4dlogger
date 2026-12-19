@@ -10,7 +10,8 @@ const supports = (room, key) => !room.excluded?.includes(key);
 const METRICS = [
   {key:'co2', label:'Carbon dioxide', unit:'ppm', span:400},
   {key:'temp', label:'Temperature', unit:'°C', span:2},
-  {key:'hum', label:'Humidity', unit:'%', span:6},
+  {key:'hum', label:'Relative humidity', unit:'%', span:6},
+  {key:'abs_hum', label:'Absolute humidity', unit:'g/m³', span:2},
   {key:'pres', label:'Pressure', unit:'hPa', span:6},
   {key:'lux', label:'Light', unit:'lx', span:10},
   {key:'pir_motion', label:'PIR motion', unit:'Activity', min:0, max:1},
@@ -30,7 +31,14 @@ const clock = new Intl.DateTimeFormat([], {hour:'2-digit', minute:'2-digit', hou
 const preciseClock = new Intl.DateTimeFormat([], {hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'});
 const LEFT = 54, RIGHT = 14;
 let timeline, selectedTime = null, frame;
-// The firmware uses zero when CO₂ or pressure is unavailable.
+// Match the Python history calculation, using readings from the same poll.
+function absoluteHumidity(data) {
+  const temp = data?.temp, rh = data?.hum;
+  if (data?.temp_valid === false || !Number.isFinite(temp) || temp < -40 || temp > 125 ||
+      !Number.isFinite(rh) || rh < 0 || rh > 100) return null;
+  return 6.112 * Math.exp(17.67 * temp / (temp + 243.5)) * rh * 2.1674 / (273.15 + temp);
+}
+
 function metricValue(data, metric) {
   // Older IndoorAQ nodes still expose the legacy sensor-specific keys.
   const legacyKeys = {pir_motion:'am312_motion', radar_motion:'ld1020_motion'};
@@ -191,6 +199,7 @@ async function poll(room) {
     const data = await response.json();
     if (!data || data.device !== room.id) throw new Error('Unexpected logger identity');
     const now = Date.now();
+    data.abs_hum = absoluteHumidity(data);
     current.data = data; current.lastSeen = now; current.online = true;
     current.history.push({time:now, data});
   } catch (_) {
@@ -235,7 +244,7 @@ function chartBounds(metric, values) {
   const step = [1, 2, 2.5, 5, 10].find(n => n * base >= span / 4) * base;
   let min = Math.floor((mid - span / 2) / step) * step;
   let max = Math.ceil((mid + span / 2) / step) * step;
-  if (['co2','hum','lux','heap'].includes(metric.key) && low >= 0) min = Math.max(0, min);
+  if (['co2','hum','abs_hum','lux','heap'].includes(metric.key) && low >= 0) min = Math.max(0, min);
   if (metric.key === 'hum' && high <= 100) max = Math.min(100, max);
   return {min, max, step};
 }

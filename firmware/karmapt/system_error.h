@@ -1,12 +1,8 @@
 #pragma once
-
-enum class SystemError { none, wifi, mqtt, other };
-
-inline SystemError classify_system_error(bool wifi_connected, bool mqtt_connected, bool other_error) {
-  if (!wifi_connected) return SystemError::wifi;
-  if (!mqtt_connected) return SystemError::mqtt;
-  if (other_error) return SystemError::other;
-  return SystemError::none;
-}
+#ifdef ARDUINO
+#include <H4DSystemError.h>
+#else
+#include "../libraries/H4DCommon/src/H4DSystemError.h"
+#endif
 
 SystemError current_system_error();
