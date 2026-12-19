@@ -60,10 +60,10 @@ void read_fast_sensors()
   const uint32_t now = millis();
   temperatureValidity.record(success, temp, now);
   const bool valid = temperatureValidity.is_valid(now, TEMPERATURE_STALE_MS);
-  update_oled_sht40(valid, temp);
   if (!valid) temp = hum = NAN;
   tempFilter.update(temp, now);
   humFilter.update(hum, now);
+  update_oled_sht40(valid, tempFilter.smooth);
 
   if (LOG_VALUES)
   {

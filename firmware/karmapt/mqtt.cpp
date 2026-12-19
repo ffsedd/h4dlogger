@@ -32,6 +32,7 @@ void publish_heating_state()
   {
     ok &= mqttPublisher.sendCSV(timestamp, "heating", "inhibit", current.demand == TemperatureDemand::inhibit);
     ok &= mqttPublisher.sendCSV(timestamp, "heating", "temp", temp);
+    ok &= mqttPublisher.sendCSV(timestamp, "heating", "temp_smooth", tempFilter.smooth);
     const float slope = tempFilter.slopePerMinute();
     if (isfinite(slope))
       ok &= mqttPublisher.sendCSV(timestamp, "heating", "slope", slope);

@@ -161,7 +161,8 @@ static void update_heater_control()
 {
   const uint32_t now = millis();
   const bool valid = !otaInProgress && temperatureValidity.is_valid(now, TEMPERATURE_STALE_MS);
-  const TemperatureDemand demand = temperatureControl.update(valid, temp, heatingActivity.activity(), temperatureSettings);
+  const TemperatureDemand demand = temperatureControl.update(
+      valid, tempFilter.smooth, heatingActivity.activity(), temperatureSettings);
   digitalWrite(PIN_INHIBIT_LED, demand == TemperatureDemand::inhibit ? LOW : HIGH);
   const uint32_t sample_ms = valid ? now - temperatureValidity.age_ms(now) : now;
   update_shelly_demand(demand, sample_ms);

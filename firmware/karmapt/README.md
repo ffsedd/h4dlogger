@@ -110,7 +110,10 @@ The OLED is expected at 0x3C and SHT40 at 0x44; check the boot scan.
 The OLED displays rounded measured and preset temperatures side by side.
 Invalid humidity is excluded from humidity readings and does not hide a valid
 temperature on the OLED.
-It displays `SHT40 / error` on a failed, invalid or stale reading and `waiting`
+Heater decisions and the OLED use the same exponential moving average with a
+10-second time constant. The first valid sample after startup or a fault
+seeds the filter directly. Validity checks use the raw measurement.
+The OLED displays `SHT40 / error` on a failed, invalid or stale reading and `waiting`
 before the first sample. Temperature is valid only after a successful read in
 the existing -40 to 125 °C range and for at most 30 seconds; a failed read
 invalidates it immediately. Invalid or stale readings clear the stored sensor
@@ -152,7 +155,8 @@ window midpoint.
 
 | Metric | Meaning |
 |---|---|
-| `temp` | Latest valid SHT40 temperature in °C used for the decision |
+| `temp` | Latest valid raw SHT40 temperature in °C |
+| `temp_smooth` | Filtered temperature in °C used for heater demand and the OLED |
 | `slope` | Smoothed temperature trend in °C/min, available after three valid samples. Also exposed as `heating_slope` on `/data` |
 | `preset` | Inhibit threshold in °C for the current activity mode |
 | `active` | 1 for active, 0 for idle |
