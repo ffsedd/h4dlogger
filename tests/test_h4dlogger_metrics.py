@@ -32,10 +32,10 @@ def make_test_df() -> pd.DataFrame:
 
     cols = pd.MultiIndex.from_tuples(
         [
-            ("temp_mean", "s1"),
-            ("rh_mean", "s1"),
-            ("temp_mean", "s2"),
-            ("rh_mean", "s2"),
+            ("kitchen", "s1", "temp_mean"),
+            ("kitchen", "s1", "rh_mean"),
+            ("kitchen", "s2", "temp_mean"),
+            ("kitchen", "s2", "rh_mean"),
         ]
     )
 
@@ -55,28 +55,32 @@ def test_add_metrics_adds_columns() -> None:
 
     out = add_abs_humidity(df.copy())
 
-    assert ("dew", "s1") in out.columns
-    assert ("abs_hum", "s1") in out.columns
-    assert ("dew", "s2") in out.columns
-    assert ("abs_hum", "s2") in out.columns
+    assert ("kitchen", "s1", "dew") in out.columns
+    assert ("kitchen", "s1", "abs_hum") in out.columns
+    assert ("kitchen", "s2", "dew") in out.columns
+    assert ("kitchen", "s2", "abs_hum") in out.columns
 
 
 def test_add_metrics_values_match_functions() -> None:
     df = make_test_df()
     out = add_abs_humidity(df.copy())
 
-    expected_dew = dew_point(df[("temp_mean", "s1")], df[("rh_mean", "s1")])
-    expected_ah = absolute_humidity(df[("temp_mean", "s1")], df[("rh_mean", "s1")])
+    expected_dew = dew_point(
+        df[("kitchen", "s1", "temp_mean")], df[("kitchen", "s1", "rh_mean")]
+    )
+    expected_ah = absolute_humidity(
+        df[("kitchen", "s1", "temp_mean")], df[("kitchen", "s1", "rh_mean")]
+    )
 
-    assert np.allclose(out[("dew", "s1")], expected_dew)
-    assert np.allclose(out[("abs_hum", "s1")], expected_ah)
+    assert np.allclose(out[("kitchen", "s1", "dew")], expected_dew)
+    assert np.allclose(out[("kitchen", "s1", "abs_hum")], expected_ah)
 
 
 def test_add_metrics_missing_sensor_pair() -> None:
     cols = pd.MultiIndex.from_tuples(
         [
-            ("temp_mean", "s1"),
-            ("rh_mean", "s2"),  # mismatched sensor
+            ("kitchen", "s1", "temp_mean"),
+            ("kitchen", "s2", "rh_mean"),  # mismatched sensor
         ]
     )
 
@@ -84,8 +88,8 @@ def test_add_metrics_missing_sensor_pair() -> None:
 
     out = add_abs_humidity(df.copy())
 
-    assert ("dew", "s1") not in out.columns
-    assert ("dew", "s2") not in out.columns
+    assert ("kitchen", "s1", "dew") not in out.columns
+    assert ("kitchen", "s2", "dew") not in out.columns
 
 
 def test_add_metrics_non_multiindex_returns_original() -> None:
@@ -99,3 +103,11 @@ def test_add_metrics_non_multiindex_returns_original() -> None:
     out = add_abs_humidity(df.copy())
 
     assert list(out.columns) == list(df.columns)
+
+
+def test_invalid_humidity():
+    t = pd.Series([20.0, 20.0, 20.0])
+    h = pd.Series([0.0, -1.0, 101.0])
+    assert dew_point(t, h).isna().all()
+    assert absolute_humidity(t, h).iloc[0] == 0
+    assert absolute_humidity(t, h).iloc[1:].isna().all()

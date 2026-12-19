@@ -9,12 +9,12 @@
 ```
 ESP32 Sensors (SHT40, BMP280, TSL2591)
        │
-       │ MQTT (kitchen/lab/…)
+       │ MQTT (device/sensor/metric)
        ▼
    MQTT Broker
        │
        ▼
-   mqtt-capture.sh (raw logs)
+   log_mqtt.sh (raw logs)
        │
        ▼
 Python Analysis Tools (h4dlogger)
@@ -34,40 +34,29 @@ Python Analysis Tools (h4dlogger)
 ├── mqtt_server/         # MQTT logging scripts for server
 ├── scripts/             # Helper shell scripts
 ├── src/h4dlogger/       # Python data analysis package
-├── Makefile             # Build & run targets
 ├── pyproject.toml       # Python project config
 └── uv.lock              # Dependency lockfile
 ```
 
 ---
 
-## MQTT Topic Syntax
+## Telemetry
 
-Hierarchical, human-readable topics:
-```
-location/device/sensor/metric
-```
+The MQTT topic is `device/sensor/metric`. The payload is `timestamp,value`.
+For example, publishing `1700000000,21.500` on `kitchen/sht40/temp_mean`
+produces this row in the daily log.
 
-Example:
-```
-kitchen/lab/sht40/temp
-kitchen/lab/sht40/rh
-kitchen/lab/bmp280/pressure
-kitchen/lab/tsl2591/lux
+```csv
+kitchen/sht40/temp_mean,1700000000,21.500
 ```
 
-Full specification: [MQTT Topic Syntax](mqtt_topic_syntax.md)
-
-### Wildcards
-- All sensors in a room: `kitchen/lab/+/+`
-- All temperature sensors: `+/+/+/temp`
-- All kitchen data: `kitchen/#`
+See the [telemetry format](mqtt_server/README.md) for units and storage details.
 
 ---
 
 ## Components
 
-### ESP32 Firmware (`firmware/esp32_logger`)
+### ESP32 Firmware (`firmware/indooraq and firmware/karmapt`)
 - Auto-detects supported sensors
 - Publishes data via MQTT
 - Async web dashboard (fast and responsive)
@@ -77,8 +66,8 @@ Full specification: [MQTT Topic Syntax](mqtt_topic_syntax.md)
 - Documentation: `firmware/README.md`
 
 ### MQTT Server Logging (`mqtt_server/`)
-- `mqtt-capture.sh`: capture MQTT messages into logs
-- `etc_init.d_mqttlog.sh`: service startup script
+- `log_mqtt.sh`: capture MQTT messages into logs
+- `mqtt_log_service`: service startup script
 - Documentation: `mqtt_server/README.md`
 
 ### Python Analysis (`src/h4dlogger/`)
@@ -91,23 +80,26 @@ Modules:
 | plot.py | Plot graphs and charts |
 | main.py | CLI entry point |
 
-Usage:
-```
-uv run dlogger plot logs/*.log
-```
-or
-```
-scripts/dlogger.sh
+With the project environment installed, use the following commands.
+
+```sh
+uv run dlogger --days 7
+uv run dlogger --device kitchen bedroom --days 30
+uv run dlogger --log-dir ./logs --device kitchen
 ```
 
-### Makefile
-Common commands:
-```
-make firmware-build
-make firmware-upload
-make mqtt-start
-make mqtt-stop
-```
+By default `dlogger` mounts the router logs over SSHFS. An explicit `--log-dir`
+reads local files directly. Without filters all available devices and dates
+are included. Each day is a rolling 24-hour period. The analysis keeps UTC
+timestamps and separate columns for each device, sensor and metric. Plots
+use local time and dashed lines for gradients.
+
+For the default router log directory, the loader keeps local copies under
+`~/.cache/h4dlogger/logs` (or `$XDG_CACHE_HOME/h4dlogger/logs`). It checks
+file size and modification time on each run and copies only new or changed
+files. The router directory listing determines which files are included.
+You can remove the cache to reclaim space or refresh files edited without
+changing their size or timestamp. Other log directories are read directly.
 
 ### Installation
 ```

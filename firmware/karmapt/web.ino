@@ -243,9 +243,9 @@ async function update(){
     txPowerEl.innerText = Number.isFinite(j.wifi_tx_power) ? j.wifi_tx_power.toFixed(1) : "--";
 
     cpuFreqEl.innerText = j.cpu_freq;
-    cpuTempEl.innerText = j.cpu_temp.toFixed(1);
+    cpuTempEl.innerText = Number.isFinite(j.cpu_temp) ? j.cpu_temp.toFixed(1) : "--";
     rssiEl.innerText = j.wifi_rssi;
-    cpuTempChartEl.innerText = j.cpu_temp.toFixed(1);
+    cpuTempChartEl.innerText = Number.isFinite(j.cpu_temp) ? j.cpu_temp.toFixed(1) : "--";
     heapEl.innerText = (j.heap / 1024).toFixed(1);
 
     tempEl.innerText = Number.isFinite(j.temp) ? j.temp.toFixed(2) : "--";

@@ -49,7 +49,7 @@ void publish_Agg_values()
   if (humFilter.aggregate.count > MIN_GRAD_SAMPLES)
     mqttPublisher.sendCSV(ts_center, "sht40", "rh_grad", humFilter.gradient);
 
-  if (co2Agg.count > MIN_GRAD_SAMPLES)
+  if (isfinite(co2Grad) && co2Agg.count > MIN_GRAD_SAMPLES)
     mqttPublisher.sendCSV(ts_center, "scd40", "co2_grad", co2Grad);
 
   // ---------- System ----------
@@ -59,7 +59,8 @@ void publish_Agg_values()
   mqttPublisher.sendCSV(ts_center, "system", "uptime", millis() / 1000.0f);
 
   // ---------- CO2 ----------
-  mqttPublisher.sendCSV(ts_center, "scd40", "co2_smooth", co2Smooth);
+  if (isfinite(co2Smooth))
+    mqttPublisher.sendCSV(ts_center, "scd40", "co2_smooth", co2Smooth);
 
   // ---------- LD1030 motion (time-weighted duty cycle, see state.h) ----------
   if (ld1030Agg.totalMs > 0)

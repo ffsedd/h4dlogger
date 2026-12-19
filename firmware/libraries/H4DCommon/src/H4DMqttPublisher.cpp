@@ -53,6 +53,7 @@ void MqttPublisher::connect()
 bool MqttPublisher::sendCSV(unsigned long ts, const char *sensor, const char *metric,
                             float value, bool retained)
 {
+  if (!isfinite(value)) return false;
   char topic[96];
   char payload[64];
   const int topicLen = snprintf(topic, sizeof(topic), "%s/%s/%s", deviceId, sensor, metric);

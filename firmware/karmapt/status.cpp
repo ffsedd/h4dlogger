@@ -1,3 +1,4 @@
+#include <H4DJsonNumber.h>
 #include "status.h"
 #include "config.h"
 #include "state.h"
@@ -77,7 +78,7 @@ String jsonData()
            "\"gpio\":{\"pir_input\":%s,\"radar_input\":%s,"
            "\"onboard_led_on\":%s},"
            "\"wifi_rssi\":%d,\"wifi_ch\":%d,\"wifi_bssid\":\"%s\",\"wifi_tx_power\":%s,"
-           "\"cpu_temp\":%.2f,"
+           "\"cpu_temp\":%s,"
            "\"cpu_freq\":%d,"
            "\"heap\":%u,\"heap_min\":%u,"
            "\"uptime\":%lu,"
@@ -104,7 +105,7 @@ String jsonData()
            WiFi.channel(),
            WiFi.BSSIDstr().c_str(),
            txPowerJson,
-           safe(cpuTemp),
+           JsonNumber(cpuTemp).text,
            ESP.getCpuFreqMHz(),
            ESP.getFreeHeap(),
            ESP.getMinFreeHeap(),

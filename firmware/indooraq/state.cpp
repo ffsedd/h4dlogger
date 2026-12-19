@@ -33,7 +33,7 @@ MotionAggregator ld1030Agg;
 float temp = NAN, hum = NAN, pres = NAN, lux = NAN;
 float luxSmooth = NAN;
 float tempPrev = NAN, humPrev = NAN, co2Prev = NAN;
-float co2Grad = 0;
+float co2Grad = NAN;
 float co2 = NAN;
 float co2Smooth = NAN;
 float cpuTemp = NAN;

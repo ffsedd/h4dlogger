@@ -10,7 +10,6 @@ from typing import Sequence
 class Config:
     mount: Path = Path.home() / "mnt" / "dlogger"
     remote: str = "root@10.11.12.1:/mnt/data"
-    project_dir: Path = Path.home() / "dev" / "h4dlogger"
     sshfs_opts: str = "reconnect,ServerAliveInterval=15,ServerAliveCountMax=3"
     timeout_s: int = 10
 
@@ -18,13 +17,11 @@ class Config:
 def _run(
     cmd: Sequence[str],
     *,
-    cwd: Path | None = None,
     timeout: int | None = None,
     check: bool = True,
 ) -> subprocess.CompletedProcess:
     return subprocess.run(
         cmd,
-        cwd=cwd,
         timeout=timeout,
         check=check,
     )
@@ -76,9 +73,10 @@ def _mount(cfg: Config) -> None:
 
 
 def dlogger(cfg: Config = Config()) -> None:
-    _mount(cfg)
+    from .main import main, parse_args
 
-    _run(
-        ["uv", "run", "python", "-m", "h4dlogger.main"],
-        cwd=cfg.project_dir,
-    )
+    args = parse_args()
+    if args.log_dir is None:
+        _mount(cfg)
+        args.log_dir = cfg.mount / "logs"
+    main(args)

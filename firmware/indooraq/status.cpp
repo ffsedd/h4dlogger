@@ -1,3 +1,4 @@
+#include <H4DJsonNumber.h>
 #include "status.h"
 #include "config.h"
 #include "state.h"
@@ -50,17 +51,17 @@ String jsonData()
            "{"
            "\"device\":\"%s\","
            "\"ssid\":\"%s\","
-           "\"temp\":%.2f,\"hum\":%.2f,\"pres\":%.2f,\"lux\":%.2f,"
-           "\"temp_smooth\":%.2f,\"hum_smooth\":%.2f,"
-           "\"temp_grad\":%.3f,\"hum_grad\":%.3f,"
-           "\"co2\":%.0f,\"co2_smooth\":%.0f,\"co2_grad\":%.3f,"
+           "\"temp\":%s,\"hum\":%s,\"pres\":%s,\"lux\":%s,"
+           "\"temp_smooth\":%s,\"hum_smooth\":%s,"
+           "\"temp_grad\":%s,\"hum_grad\":%s,"
+           "\"co2\":%s,\"co2_smooth\":%s,\"co2_grad\":%s,"
            "\"co2_thresholds\":{\"good\":%.1f,\"elevated\":%.1f,\"high\":%.1f,\"ventilate\":%.1f},"
            "\"ld1020_motion\":%d,\"am312_motion\":%d,\"am312_gpio\":%d,"
            "\"am312_interrupts\":%lu,\"am312_interrupts_high\":%lu,"
            "\"gpio\":{\"am312_input\":%s,\"ld1020_input\":%s,"
            "\"led_red_pwm\":%lu,\"led_yellow_pwm\":%lu,\"led_green_pwm\":%lu,\"onboard_led_on\":%s},"
            "\"wifi_rssi\":%d,\"wifi_ch\":%d,\"wifi_bssid\":\"%s\",\"wifi_tx_power\":%s,"
-           "\"cpu_temp\":%.2f,"
+           "\"cpu_temp\":%s,"
            "\"cpu_freq\":%d,"
            "\"heap\":%u,\"heap_min\":%u,"
            "\"uptime\":%lu,"
@@ -69,10 +70,11 @@ String jsonData()
            "}",
            DEVICE_ID,
            WiFi.SSID().c_str(),
-           safe(temp), safe(hum), safe(pres), safe(lux),
-           safe(tempFilter.smooth), safe(humFilter.smooth),
-           safe(tempFilter.gradient), safe(humFilter.gradient),
-           safe(co2), safe(co2Smooth), safe(co2Grad),
+           JsonNumber(temp).text, JsonNumber(hum).text, JsonNumber(pres).text, JsonNumber(lux).text,
+           JsonNumber(tempFilter.smooth).text, JsonNumber(humFilter.smooth).text,
+           JsonNumber(isfinite(temp) ? tempFilter.gradient : NAN, 3).text,
+           JsonNumber(isfinite(hum) ? humFilter.gradient : NAN, 3).text,
+           JsonNumber(co2, 0).text, JsonNumber(co2Smooth, 0).text, JsonNumber(co2Grad, 3).text,
            CO2_GOOD, CO2_ELEVATED, CO2_HIGH, CO2_VENTILATE,
            ld1030.motion ? 1 : 0,
            am312.motion ? 1 : 0,
@@ -88,7 +90,7 @@ String jsonData()
            WiFi.channel(),
            WiFi.BSSIDstr().c_str(),
            txPowerJson,
-           safe(cpuTemp),
+           JsonNumber(cpuTemp).text,
            ESP.getCpuFreqMHz(),
            ESP.getFreeHeap(),
            ESP.getMinFreeHeap(),

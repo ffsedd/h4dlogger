@@ -210,27 +210,27 @@ async function update(){
     txPowerEl.innerText = Number.isFinite(j.wifi_tx_power) ? j.wifi_tx_power.toFixed(1) : "--";
 
     cpuFreqEl.innerText = j.cpu_freq;
-    cpuTempEl.innerText = j.cpu_temp.toFixed(1);
+    cpuTempEl.innerText = Number.isFinite(j.cpu_temp) ? j.cpu_temp.toFixed(1) : "--";
     rssiEl.innerText = j.wifi_rssi;
-    cpuTempChartEl.innerText = j.cpu_temp.toFixed(1);
+    cpuTempChartEl.innerText = Number.isFinite(j.cpu_temp) ? j.cpu_temp.toFixed(1) : "--";
     heapEl.innerText = (j.heap / 1024).toFixed(1);
 
-    co2El.innerText = j.co2.toFixed(0);
-    co2El.style.color = co2Color(j.co2_smooth, j.co2_thresholds);
+    co2El.innerText = Number.isFinite(j.co2) ? j.co2.toFixed(0) : "--";
+    co2El.style.color = Number.isFinite(j.co2_smooth) ? co2Color(j.co2_smooth, j.co2_thresholds) : "";
 
-    tempEl.innerText = j.temp.toFixed(2);
-    humEl.innerText = j.hum.toFixed(2);
-    presEl.innerText = j.pres.toFixed(1);
-    luxEl.innerText = j.lux.toFixed(1);
+    tempEl.innerText = Number.isFinite(j.temp) ? j.temp.toFixed(2) : "--";
+    humEl.innerText = Number.isFinite(j.hum) ? j.hum.toFixed(2) : "--";
+    presEl.innerText = Number.isFinite(j.pres) ? j.pres.toFixed(1) : "--";
+    luxEl.innerText = Number.isFinite(j.lux) ? j.lux.toFixed(1) : "--";
 
     ld1020El.innerText = j.ld1020_motion ? "Yes" : "No";
     am312El.innerText = j.am312_motion ? "Yes" : "No";
 
-    pushSub(tempChart,j.temp,j.temp_grad*PER_MINUTE);
-    pushSub(humChart,j.hum,j.hum_grad*PER_MINUTE);
+    pushSub(tempChart,j.temp,Number.isFinite(j.temp_grad) ? j.temp_grad*PER_MINUTE : null);
+    pushSub(humChart,j.hum,Number.isFinite(j.hum_grad) ? j.hum_grad*PER_MINUTE : null);
     pushSub(presChart,j.pres,0);
     pushSub(luxChart,j.lux,0);
-    pushSub(co2Chart,j.co2,j.co2_grad*PER_MINUTE);
+    pushSub(co2Chart,j.co2,Number.isFinite(j.co2_grad) ? j.co2_grad*PER_MINUTE : null);
     pushSub(ld1020Chart,j.ld1020_motion?1:0,0);
     pushSub(am312Chart,j.am312_motion?1:0,0);
     pushSystem(rssiChart,j.wifi_rssi);

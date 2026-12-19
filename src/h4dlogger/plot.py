@@ -1,121 +1,100 @@
 from __future__ import annotations
 
+from datetime import datetime
+
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import pandas as pd
 
+PANELS = [
+    ("temp_mean", "Temperature (°C)", "temp_grad"),
+    ("rh_mean", "Humidity (% RH)", "rh_grad"),
+    ("dew", "Dew point (°C)", None),
+    ("abs_hum", "Absolute humidity (g/m³)", None),
+    ("pressure_mean", "Pressure (hPa)", None),
+    ("lux_mean", "Light (lx)", None),
+    ("co2_smooth", "CO₂ (ppm)", "co2_grad"),
+    ("motion_fraction", "Motion fraction", None),
+    ("heap", "Heap (B)", None),
+    ("uptime", "Uptime (s)", None),
+    ("wifi_rssi", "Wi-Fi RSSI (dBm)", None),
+]
+
+
+def _series(values: pd.Series, resample: str | None, window: str | None) -> pd.Series:
+    # Ignore timestamps belonging only to other devices. Break the line across
+    # gaps longer than two normal reporting intervals.
+    values = values.dropna()
+    if resample:
+        values = values.resample(resample).mean()
+    gaps = values.index.to_series().diff() > pd.Timedelta(minutes=10)
+    if window:
+        values = values.rolling(window).mean().where(values.notna())
+    if not resample and gaps.any():
+        breaks = values.index[gaps] - pd.Timedelta(seconds=1)
+        values = values.reindex(values.index.union(breaks))
+    return values
+
 
 def plot_dashboard(
     df: pd.DataFrame,
-    roll_window: str = "60min",
+    roll_window: str | None = "60min",
     resample: str | None = None,
 ) -> None:
-    plt.rcParams.update(
-        {
-            "axes.labelsize": 8,
-            "xtick.labelsize": 7,
-            "ytick.labelsize": 7,
-        }
+    devices = sorted(df.columns.get_level_values("device").unique())
+    colors = {device: f"C{i % 10}" for i, device in enumerate(devices)}
+    panels = [p for p in PANELS if p[0] in df.columns.get_level_values("metric")]
+    if not panels:
+        print("No plottable metrics")
+        return
+
+    cols = min(3, len(panels))
+    rows = (len(panels) + cols - 1) // cols
+    fig, grid = plt.subplots(
+        rows,
+        cols,
+        sharex=True,
+        squeeze=False,
+        constrained_layout=True,
+        figsize=(5 * cols, 3 * rows),
     )
+    for ax, (metric, title, gradient) in zip(grid.flat, panels):
+        right = None
+        markers = {}
+        for device, sensor, key in df.columns:
+            if key != metric:
+                continue
+            color = colors[device]
+            marker = markers.setdefault(sensor, ".x+^"[len(markers) % 4])
+            raw = df[device, sensor, key]
+            window = None if sensor == "system" else roll_window
+            if window:
+                ax.plot(_series(raw, resample, None), color=color, alpha=0.25, lw=1)
+            ax.plot(
+                _series(raw, resample, window),
+                color=color,
+                # ~ marker=marker,
+                ms=4,
+                label=f"{device}/{sensor}",
+            )
+            if gradient and (device, sensor, gradient) in df:
+                if right is None:
+                    right = ax.twinx()
+                    right.set_ylabel("Change/s (dashed)", fontsize=8)
+                slope = _series(df[device, sensor, gradient], resample, window)
+                right.plot(slope, color=color, ls="--", lw=1)
 
-    PLOT_CONFIG = [
-        ("temp_mean", "Temperature (°C)", "red"),
-        ("rh_mean", "Humidity (%RH)", "blue"),
-        ("dew", "Dew Point (°C)", "green"),
-        ("abs_hum", "Absolute Humidity (g/m³)", "orange"),
-        ("pressure_mean", "Pressure (hPa)", "purple"),
-        ("lux_mean", "Light (lx)", "brown"),
-        ("co2_smooth", "CO₂ (ppm)", "black"),
-        ("motion_fraction", "Motion", "pink"),
-    ]
-
-    SYS_METRICS = [
-        ("heap", "Heap (B)", "black"),
-        ("uptime", "Uptime (s)", "gray"),
-        ("wifi_rssi", "WiFi RSSI (dBm)", "cyan"),
-    ]
-    print(f"Plotting dashboard with roll_window={roll_window} and resample={resample}")
-    print(f"DataFrame columns: {df.columns}")
-    fig = plt.figure(constrained_layout=True, figsize=(14, 9))
-    gs = fig.add_gridspec(4, 3)
-
-    # ---- ENV + CO2 ----
-    for idx, (unit, label, color) in enumerate(PLOT_CONFIG):
-        row, col = divmod(idx, 3)
-        ax = fig.add_subplot(gs[row, col])
-
-        # find all sensors for this metric
-        sensors = [sensor for u, sensor in df.columns if u == unit]
-
-        for sensor in sensors:
-            series = df[(unit, sensor)]
-            if resample:
-                series = series.resample(resample).mean()
-            smooth = series.rolling(roll_window).mean() if roll_window else series
-
-            ax.plot(series.index, series.to_numpy(), color=color, alpha=0.3, lw=1)
-            ax.plot(smooth.index, smooth.to_numpy(), color=color, lw=2, label=sensor)
-
-            # ---- check for gradient ----
-            base_unit = unit.rsplit("_", 1)[0]  # e.g. "temp" from "temp_mean"
-            grad_col = (f"{base_unit}_grad", sensor)
-            # print(f"Checking for gradient column: {grad_col} in df.columns: {df.columns}")
-            if grad_col in df.columns:
-                grad_series = df[grad_col]
-                if resample:
-                    grad_series = grad_series.resample(resample).mean()
-                grad_smooth = (
-                    grad_series.rolling(roll_window).mean()
-                    if roll_window
-                    else grad_series
-                )
-
-                ax2 = ax.twinx()
-                ax2.plot(
-                    grad_series.index,
-                    grad_smooth.to_numpy(),
-                    color="gray",
-                    lw=1.5,
-                    linestyle="--",
-                    label=f"{sensor} grad",
-                )
-                ax2.set_ylabel(f"{label} grad", color="gray", fontsize=7)
-                ax2.tick_params(axis="y", labelcolor="gray", labelsize=7)
-
-        ax.set_title(label, fontsize=10, weight="bold")
-        ax.set_ylabel(label)
-        ax.grid(True, ls="--", alpha=0.5)
+        ax.set_title(title, fontsize=10)
+        ax.grid(True, ls="--", alpha=0.4)
         ax.legend(fontsize=7)
-
-        if row == 1:
-            ax.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M"))
-            plt.setp(ax.xaxis.get_majorticklabels(), rotation=30, ha="right")
-
-    # ---- SYSTEM ----
-    for idx, (unit, label, color) in enumerate(SYS_METRICS):
-        ax = fig.add_subplot(gs[row + 1, idx])
-        candidates = [col for col in df.columns if col[0] == unit]
-        if not candidates:
-            continue
-
-        _, sensor = candidates[0]
-        series = df[(unit, sensor)]
-        if resample:
-            series = series.resample(resample).mean()
-
-        ax.plot(
-            series.index, series.astype(float).to_numpy(), color=color, lw=1, alpha=0.4
+        ax.tick_params(axis="x", labelbottom=True, labelsize=7)
+        ax.xaxis.set_major_locator(mdates.AutoDateLocator(minticks=2, maxticks=5))
+        ax.xaxis.set_major_formatter(
+            lambda x, _: datetime.fromtimestamp(
+                mdates.num2date(x).timestamp()
+            ).strftime("%m-%d\n%H:%M")
         )
-        ax.set_title(label)
-        ax.grid(True, ls="--", alpha=0.5)
-        ax.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M"))
-        plt.setp(ax.xaxis.get_majorticklabels(), rotation=30, ha="right")
-
-    fig.suptitle(
-        "Kitchen Lab Sensor + System Dashboard",
-        fontsize=12,
-        weight="bold",
-        y=1.02,
-    )
-
+    for ax in list(grid.flat)[len(panels) :]:
+        ax.remove()
+    fig.suptitle("Sensor history · " + ", ".join(devices) + " · local time")
     plt.show()

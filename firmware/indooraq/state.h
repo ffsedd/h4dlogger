@@ -111,8 +111,3 @@ extern volatile bool otaInProgress;
 // have its own dedicated onboard-LED code yet. No auto-timeout — whoever
 // raises it is responsible for clearing it.
 extern volatile bool otherErrorFlag;
-
-// ---------------------------------------------------------
-// Small shared utility
-// ---------------------------------------------------------
-inline float safe(float v) { return (isnan(v) || isinf(v)) ? 0.0f : v; }

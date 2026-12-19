@@ -99,12 +99,14 @@ void read_fast_sensors()
   if (bmpStat.initialized)
   {
     pres = bmp.readPressure() / 100.0f;
-    presAgg.add(pres);
+    if (isfinite(pres) && pres > 0) presAgg.add(pres);
+    else pres = NAN;
   }
 
   if (tslStat.initialized)
   {
-    sensors_event_t light;
+    sensors_event_t light{};
+    lux = NAN;
     tsl.getEvent(&light);
     if (!isnan(light.light) && light.light > 0 && light.light < 200000)
     {
@@ -145,7 +147,7 @@ void read_SCD40()
   }
 
   float newCO2 = scd4.getCO2();
-  if (newCO2 <= 0 || newCO2 > 10000)
+  if (!isfinite(newCO2) || newCO2 <= 0 || newCO2 > 10000)
   {
     co2 = NAN;
     co2Smooth = NAN;

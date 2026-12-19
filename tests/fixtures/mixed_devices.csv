@@ -1,0 +1,9 @@
+kitchen/sht40/temp_mean,1700000000,20.000
+kitchen/sht40/rh_mean,1700000000,40.000
+bedroom/sht40/temp_mean,1700000000,26.000
+bedroom/sht40/rh_mean,1700000000,60.000
+kitchen/sht40/temp_mean,1700000300,21.000
+bedroom/sht40/rh_mean,1700000300,61.000
+kitchen/sht40/temp_mean,1700000300,21.000
+bedroom/system/uptime,1700000300,900
+kitchen/system/uptime,1700000300,300
