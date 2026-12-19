@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gzip
 import math
 import re
 from dataclasses import dataclass
@@ -38,7 +39,12 @@ class SensorLog:
         tuple[int, str, str, str, float]
             (timestamp, device, sensor, metric, value)
         """
-        with self.path.open() as f:
+        stream = (
+            gzip.open(self.path, "rt")
+            if self.path.suffix == ".gz"
+            else self.path.open()
+        )
+        with stream as f:
             for line in f:
                 match = _RECORD.fullmatch(line.strip())
                 if not match:

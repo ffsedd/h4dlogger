@@ -140,10 +140,9 @@ state as `heating_activity`. If neither sensor is configured, it remains active.
 
 Connect encoder A to GPIO4, B to GPIO7 and its push button to GPIO10, with the
 other contacts to ground. The firmware enables internal pull-ups. Press the
-button to select active or idle (`A` or `I` on the OLED); turn to change that
-mode’s inhibit limit in 0.1 °C steps when turning slowly, 0.2 °C when
-consecutive steps are 100–249 ms apart, and 0.5 °C below 100 ms. The first
-step after a direction change is 0.1 °C. Values are limited to 5–35 °C, and the
+button to select active or idle. The OLED marks idle with `I`. Each encoder
+step changes the selected preset by 1 °C at any speed. Fractional presets
+keep their decimal part until they reach the 5–35 °C limits. The
 permit threshold remains 0.5 °C lower. The OLED returns to the reading after
 five seconds; sensor errors take priority. Changes are saved after five seconds
 without an adjustment, and save failures are logged and retried. GPIO10 and the

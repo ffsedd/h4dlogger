@@ -13,6 +13,7 @@ from .cache import cached_log
 from .parser import SensorLog
 
 _DAILY = re.compile(r"(.+)_(\d{4}-\d{2}-\d{2})\.log")
+_MONTHLY = re.compile(r"(.+)_(\d{4}-\d{2})\.csv\.gz")
 
 
 def load_logs(
@@ -37,12 +38,15 @@ def load_logs(
     selected = []
 
     for p in sorted(paths):
-        daily = _DAILY.fullmatch(p.name)
-        if daily:
-            device, day = daily.groups()
+        dated = _DAILY.fullmatch(p.name) or _MONTHLY.fullmatch(p.name)
+        if dated:
+            device, period = dated.groups()
             if devices and device not in devices:
                 continue
-            if (first and day < first.isoformat()) or (last and day > last.isoformat()):
+            # Compare at the precision of the filename (month or day).
+            if (first and period < first.isoformat()[: len(period)]) or (
+                last and period > last.isoformat()[: len(period)]
+            ):
                 continue
         selected.append(p)
 

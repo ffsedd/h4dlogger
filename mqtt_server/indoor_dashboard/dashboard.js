@@ -3,18 +3,20 @@
 const ROOMS = [
   {id:'playroom', label:'Playroom', color:'#007a72'},
   {id:'bedroom', label:'Bedroom', color:'#465bb7'},
-  {id:'kitchen', label:'Kitchen', color:'#bc532e'}
+  {id:'kitchen', label:'Kitchen', color:'#bc532e'},
+  {id:'ktemp', label:'Ktemp', color:'#913b92', excluded:['co2','pres','lux']}
 ];
+const supports = (room, key) => !room.excluded?.includes(key);
 const METRICS = [
-  {key:'co2', label:'Carbon dioxide', unit:'ppm', baselineMin:400, baselineMax:2500},
-  {key:'temp', label:'Temperature', unit:'°C', baselineMin:10, baselineMax:30},
-  {key:'hum', label:'Humidity', unit:'%', baselineMin:20, baselineMax:80},
-  {key:'pres', label:'Pressure', unit:'hPa', baselineMin:900, baselineMax:1100},
-  {key:'lux', label:'Light', unit:'lx', baselineMin:0, baselineMax:150},
-  {key:'pir_motion', label:'PIR motion', unit:'0 / 1', min:0, max:1},
-  {key:'radar_motion', label:'Radar motion', unit:'0 / 1', min:0, max:1},
-  {key:'wifi_rssi', label:'Wi-Fi signal', unit:'dBm', baselineMin:-100, baselineMax:-20},
-  {key:'cpu_temp', label:'CPU temperature', unit:'°C', baselineMin:20, baselineMax:60},
+  {key:'co2', label:'Carbon dioxide', unit:'ppm', span:400},
+  {key:'temp', label:'Temperature', unit:'°C', span:2},
+  {key:'hum', label:'Humidity', unit:'%', span:6},
+  {key:'pres', label:'Pressure', unit:'hPa', span:6},
+  {key:'lux', label:'Light', unit:'lx', span:10},
+  {key:'pir_motion', label:'PIR motion', unit:'Activity', min:0, max:1},
+  {key:'radar_motion', label:'Radar motion', unit:'Activity', min:0, max:1},
+  {key:'wifi_rssi', label:'Wi-Fi signal', unit:'dBm', span:10},
+  {key:'cpu_temp', label:'CPU temperature', unit:'°C', span:4},
   {key:'heap', label:'Free heap', unit:'KiB', value:v=>v/1024}
 ];
 const DEFAULT_HIDDEN_CHARTS = new Set(['pres','lux','radar_motion','wifi_rssi','cpu_temp','heap']);
@@ -24,7 +26,10 @@ const state = Object.fromEntries(ROOMS.map(room => [room.id, {history:[], data:n
 const cards = {};
 const plots = {};
 const format = (value, digits=0) => typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : '—';
-const clock = t => new Date(t).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+const clock = new Intl.DateTimeFormat([], {hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
+const preciseClock = new Intl.DateTimeFormat([], {hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'});
+const LEFT = 54, RIGHT = 14;
+let timeline, selectedTime = null, frame;
 // The firmware uses zero when CO₂ or pressure is unavailable.
 function metricValue(data, metric) {
   // Older IndoorAQ nodes still expose the legacy sensor-specific keys.
@@ -43,6 +48,10 @@ function setup() {
     card.className = 'room-card';
     card.style.setProperty('--room', room.color);
     card.innerHTML = `<div class="card-top"><div class="sensor-identity"><div class="room-name"><span class="dot"></span>${room.label}</div><a class="sensor-address" hidden></a></div><span class="status waiting">CHECKING</span></div><div class="card-readings"><span class="co2-reading" aria-label="Carbon dioxide">— ppm</span><span class="separator" aria-hidden="true">|</span><span class="temperature" aria-label="Temperature">— °C</span><span class="separator" aria-hidden="true">|</span><span class="humidity" aria-label="Humidity">— %</span></div>`;
+    if (!supports(room, 'co2')) {
+      card.querySelector('.co2-reading').remove();
+      card.querySelector('.separator').remove();
+    }
     roomRoot.appendChild(card);
     cards[room.id] = card;
     const label = document.createElement('label');
@@ -72,6 +81,7 @@ function setup() {
     const readings = document.createElement('div'); readings.className='chart-readings';
     const roomReadings = {};
     for (const room of ROOMS) {
+      if (!supports(room, metric.key)) continue;
       const reading = document.createElement('div'); reading.className='chart-reading';
       reading.style.setProperty('--room', room.color);
       const name = document.createElement('span'); name.className='chart-reading-name'; name.textContent=room.label;
@@ -83,23 +93,41 @@ function setup() {
     const canvas = document.createElement('canvas');
     canvas.setAttribute('role','img'); canvas.setAttribute('aria-label',`${metric.label} history by room`);
     const plot = document.createElement('div'); plot.className='chart-plot';
-    const tooltip = document.createElement('div'); tooltip.className='chart-tooltip'; tooltip.hidden=true;
-    plot.append(canvas,tooltip); card.appendChild(plot);
+    const cursor = document.createElement('div'); cursor.className='chart-cursor'; cursor.hidden=true;
+    const timeLabel = document.createElement('span'); cursor.appendChild(timeLabel);
+    plot.append(canvas,cursor); card.appendChild(plot);
     const thresholdNote = document.createElement('p'); thresholdNote.className='threshold-note'; card.appendChild(thresholdNote);
-    const empty = document.createElement('p'); empty.className='empty'; empty.textContent='Waiting for data'; card.appendChild(empty);
-    chartRoot.appendChild(card); plots[metric.key] = {canvas, empty, roomReadings, tooltip, thresholdNote, hoverX:null};
-    canvas.addEventListener('pointermove', event => {
+    const empty = document.createElement('p'); empty.className='empty'; card.appendChild(empty);
+    chartRoot.appendChild(card);
+    plots[metric.key] = {card, canvas, empty, roomReadings, cursor, timeLabel, thresholdNote};
+    canvas.tabIndex = 0;
+    canvas.setAttribute('aria-describedby', 'chart-help');
+    function inspect(event) {
+      if (!timeline) return;
       const bounds = canvas.getBoundingClientRect();
-      plots[metric.key].hoverX = (event.clientX - bounds.left) * canvas.clientWidth / bounds.width;
-      drawChart(metric, Number(document.getElementById('range').value));
+      const fraction = (event.clientX - bounds.left - LEFT) / (bounds.width - LEFT - RIGHT);
+      selectTime(timeline.from + Math.max(0, Math.min(1, fraction)) * (timeline.now - timeline.from));
+    }
+    canvas.addEventListener('pointermove', inspect);
+    canvas.addEventListener('pointerdown', inspect);
+    canvas.addEventListener('pointerleave', event => {
+      if (event.pointerType === 'mouse') selectTime(null);
     });
-    canvas.addEventListener('pointerleave', () => {
-      plots[metric.key].hoverX = null; tooltip.hidden = true;
-      drawChart(metric, Number(document.getElementById('range').value));
+    canvas.addEventListener('blur', event => {
+      if (event.relatedTarget?.id !== 'live') selectTime(null);
+    });
+    canvas.addEventListener('keydown', event => {
+      if (event.key === 'Escape') selectTime(null);
+      if (!timeline || !['ArrowLeft','ArrowRight'].includes(event.key)) return;
+      event.preventDefault();
+      const step = event.key === 'ArrowLeft' ? -INTERVAL : INTERVAL;
+      selectTime(Math.max(timeline.from, Math.min(timeline.now, (selectedTime ?? timeline.now) + step)));
     });
   }
-  document.getElementById('range').addEventListener('change', drawAll);
+  document.getElementById('range').addEventListener('change', () => { selectedTime = null; drawAll(); });
+  document.getElementById('live').addEventListener('click', () => selectTime(null));
   window.addEventListener('resize', drawAll);
+  drawAll();
   pollAll();
   setInterval(pollAll, INTERVAL);
 }
@@ -120,12 +148,12 @@ function co2Background(co2, thresholds) {
 }
 
 function updateCard(room) {
-  const current = state[room.id], card = cards[room.id], data = current.data;
+  const current = state[room.id], card = cards[room.id], data = current.online ? current.data : null;
   const status = card.querySelector('.status');
   status.hidden = current.online;
   status.className = 'status offline';
   status.textContent = '● OFFLINE';
-  card.querySelector('.co2-reading').textContent = `${format(metricValue(data, {key:'co2'}))} ppm`;
+  if (supports(room, 'co2')) card.querySelector('.co2-reading').textContent = `${format(metricValue(data, {key:'co2'}))} ppm`;
   card.querySelector('.temperature').textContent = `${format(data?.temp,1)} °C`;
   card.querySelector('.humidity').textContent = `${format(data?.hum,0)} %`;
   card.style.setProperty('--sensor-background', current.online ? co2Background(metricValue(data, {key:'co2_smooth'}), data?.co2_thresholds) : '');
@@ -178,24 +206,40 @@ async function poll(room) {
 }
 function pollAll() { for (const room of ROOMS) poll(room); }
 
+// Use one time axis for every visible chart, including rooms with gaps.
 function drawAll() {
-  const range = Number(document.getElementById('range').value);
-  for (const metric of METRICS) drawChart(metric, range);
+  if (frame) return;
+  frame = requestAnimationFrame(() => {
+    frame = null;
+    const now = Date.now(), cutoff = now - Number(document.getElementById('range').value);
+    const series = ROOMS.filter(room => state[room.id].visible).map(room => ({
+      room, points: state[room.id].history.filter(point => point.time >= cutoff)
+    }));
+    const from = Math.max(cutoff, Math.min(now - 60000, ...series.map(s => s.points[0]?.time ?? now)));
+    timeline = {now, from};
+    for (const metric of METRICS) {
+      const plot = plots[metric.key];
+      plot.series = series.filter(({room}) => supports(room, metric.key));
+      if (!plot.card.hidden) drawChart(metric);
+    }
+    selectTime(selectedTime < from ? null : selectedTime);
+  });
 }
-// Baseline bounds are always visible; expand them to include outlying readings.
+
+// Rounded ticks with a minimum span keep nearly constant sensors readable.
 function chartBounds(metric, values) {
-  if (metric.min !== undefined) return [metric.min, metric.max];
-  let min = Math.min(...values), max = Math.max(...values);
-  if (metric.baselineMin !== undefined) {
-    min = Math.min(metric.baselineMin, min);
-    max = Math.max(metric.baselineMax, max);
-  } else {
-    const pad = Math.max((max-min)*0.12, Math.abs(max)*0.01, 0.5);
-    min -= pad; max += pad;
-  }
-  if (max === min) max = min + 1;
-  return [min, max];
+  const low = Math.min(...values), high = Math.max(...values);
+  const mid = (low + high) / 2;
+  const span = Math.max(metric.span ?? 4, (high - low) * 1.16);
+  const base = 10 ** Math.floor(Math.log10(span / 4));
+  const step = [1, 2, 2.5, 5, 10].find(n => n * base >= span / 4) * base;
+  let min = Math.floor((mid - span / 2) / step) * step;
+  let max = Math.ceil((mid + span / 2) / step) * step;
+  if (['co2','hum','lux','heap'].includes(metric.key) && low >= 0) min = Math.max(0, min);
+  if (metric.key === 'hum' && high <= 100) max = Math.min(100, max);
+  return {min, max, step};
 }
+
 const THRESHOLD_KEYS = ['good','elevated','high','ventilate'];
 function thresholdGroups(series) {
   const groups = [];
@@ -215,116 +259,149 @@ function thresholdGroups(series) {
 function nearestSample(points, time, metric) {
   let nearest = null, distance = Infinity;
   for (const point of points) {
+    // Motion lanes show the state at the start of each interval.
+    if (metric.max === 1 && point.time > time) break;
     const d = Math.abs(point.time-time);
     if (d < distance) { nearest = point; distance = d; }
   }
-  if (!nearest || distance > INTERVAL) return null;
+  if (!nearest || distance > INTERVAL * (metric.max === 1 ? 1.6 : 1)) return null;
   const value = metricValue(nearest.data, metric);
   return value === null ? null : {time:nearest.time, value};
 }
-const preciseClock = t => new Date(t).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
-function hoverText(series, time, metric) {
-  const lines = [`Near ${preciseClock(time)}`];
-  for (const entry of series) {
-    const sample = nearestSample(entry.points, time, metric);
-    const digits = ['temp','hum','pres','lux','cpu_temp','heap'].includes(metric.key) ? 1 : 0;
-    const value = sample ? (metric.max === 1 ? (sample.value ? 'Yes' : 'No') : `${format(sample.value,digits)} ${metric.unit}`) : '—';
-    lines.push(`${entry.room.label}: ${value}${sample ? ` (${preciseClock(sample.time)})` : ''}`);
-  }
-  return lines.join('\n');
-}
-function drawChart(metric, range) {
-  const {canvas, empty, roomReadings, tooltip, thresholdNote} = plots[metric.key];
-  for (const room of ROOMS) {
-    const current = state[room.id], cell = roomReadings[room.id];
-    cell.reading.hidden = !current.visible;
-    const value = current.online ? metricValue(current.data, metric) : null;
-    if (value === null) {
-      cell.value.textContent = '—';
-    } else if (metric.max === 1) {
-      cell.value.textContent = value ? 'Yes' : 'No';
-    } else {
-      const digits = ['temp','hum','pres','lux','cpu_temp','heap'].includes(metric.key) ? 1 : 0;
-      cell.value.textContent = format(value, digits);
+
+// Move the cursor and update the numbers without repainting the canvases.
+function selectTime(time) {
+  if (!timeline) return;
+  selectedTime = time;
+  const {now, from} = timeline;
+  const fraction = (time - from) / (now - from);
+  document.getElementById('live').disabled = time === null;
+  for (const metric of METRICS) {
+    const plot = plots[metric.key];
+    if (plot.card.hidden) continue;
+    const {cursor, canvas, roomReadings, series} = plot;
+    cursor.hidden = time === null || !series.length;
+    if (!cursor.hidden) {
+      cursor.style.left = (LEFT + fraction * (canvas.clientWidth - LEFT - RIGHT)) + 'px';
+      cursor.classList.toggle('flip', fraction > 0.65);
+      plot.timeLabel.textContent = preciseClock.format(time);
+    }
+    for (const [id, cell] of Object.entries(roomReadings)) cell.reading.hidden = !state[id].visible;
+    for (const {room, points} of series) {
+      const current = state[room.id];
+      const value = time === null
+        ? metricValue(current.online ? current.data : null, metric)
+        : nearestSample(points, time, metric)?.value;
+      const digits = ['co2','wifi_rssi'].includes(metric.key) ? 0 : 1;
+      roomReadings[room.id].value.textContent = value == null ? '—' :
+        metric.max === 1 ? (value ? 'Yes' : 'No') : format(value, digits);
     }
   }
+}
+
+function drawChart(metric) {
+  const {canvas, empty, thresholdNote, series} = plots[metric.key];
+  const {now, from} = timeline;
   const width = canvas.clientWidth, height = canvas.clientHeight;
   if (!width || !height) return;
   const ratio = window.devicePixelRatio || 1;
-  canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
-  const ctx = canvas.getContext('2d'); if (!ctx) return;
-  ctx.scale(ratio,ratio); ctx.clearRect(0,0,width,height);
-  const now = Date.now(), cutoff = now - range;
-  const series = ROOMS.filter(room => state[room.id].visible).map(room => ({room, points:state[room.id].history.filter(point => point.time >= cutoff)}));
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.scale(ratio, ratio);
+  const top = 14, bottom = height - 29, right = width - RIGHT;
+  const xFor = t => LEFT + (t - from) / (now - from) * (right - LEFT);
   const values = [];
-  for (const entry of series) for (const point of entry.points) {
+  for (const {points} of series) for (const point of points) {
     const value = metricValue(point.data, metric);
     if (value !== null) values.push(value);
   }
-  const groups = metric.key === 'co2' ? thresholdGroups(series) : [];
-  const allThresholds = groups.flatMap(group => group.values);
-  thresholdNote.textContent = groups.length ? 'LED thresholds (green→yellow / yellow / yellow→red / red, ppm): ' + groups.map(group =>
-    `${groups.length > 1 ? group.rooms.map(room => room.label).join(', ') + ': ' : ''}${group.values.join(' / ')}`).join(' · ') : '';
-  const left=55, right=12, top=10, bottom=24;
-  const plotWidth = Math.max(1,width-left-right), plotHeight = Math.max(1,height-top-bottom);
-  ctx.font='13px system-ui, sans-serif'; ctx.fillStyle='#42566a'; ctx.strokeStyle='#dbe3ea'; ctx.lineWidth=1;
-  if (!values.length) {
-    tooltip.hidden = true;
-    empty.textContent = series.length ? 'Waiting for data' : 'Select a room to see its data';
-    ctx.beginPath(); ctx.moveTo(left,top+plotHeight); ctx.lineTo(width-right,top+plotHeight); ctx.stroke();
+  empty.textContent = values.length ? '' : series.length ? 'Waiting for data' :
+    ROOMS.some(room => state[room.id].visible) ? 'Unavailable on selected devices' : 'Select a room to see its data';
+  thresholdNote.textContent = '';
+  if (!values.length) return;
+
+  ctx.font = '12px system-ui, sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#506677';
+  ctx.strokeStyle = '#e0e8ee';
+  const ticks = Math.max(2, Math.floor((right - LEFT) / 95));
+  const formatter = now - from < ticks * 60000 ? preciseClock : clock;
+  for (let i = 0; i <= ticks; i++) {
+    const t = from + (now - from) * i / ticks, x = xFor(t);
+    ctx.textAlign = i === 0 ? 'left' : i === ticks ? 'right' : 'center';
+    ctx.fillText(formatter.format(t), x, height - 10);
+    ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke();
+  }
+  ctx.textAlign = 'right';
+  if (metric.max === 1) {
+    // Each colored interval starts at an observed high. Missing polls stay blank.
+    const rowHeight = (bottom - top) / series.length;
+    series.forEach(({room, points}, row) => {
+      const y = top + rowHeight * (row + 0.5);
+      const h = Math.min(rowHeight * 0.55, 34);
+      ctx.fillStyle = room.color;
+      ctx.fillText(room.label, LEFT - 6, y, LEFT - 6);
+      points.forEach((point, i) => {
+        const value = metricValue(point.data, metric);
+        if (value === null) return;
+        const end = Math.min(points[i+1]?.time ?? now, point.time + INTERVAL * 1.6);
+        const x = xFor(point.time);
+        ctx.fillStyle = value ? room.color : '#e5edf2';
+        ctx.fillRect(Math.floor(x), y - h/2, Math.max(1, Math.ceil(xFor(end)) - Math.floor(x)), h);
+      });
+    });
+    thresholdNote.textContent = 'Color indicates motion · Gray indicates no motion · Gaps indicate missing data';
     return;
   }
-  empty.textContent='';
-  const [min, max] = chartBounds(metric, values.concat(allThresholds));
-  const points = series.flatMap(entry => entry.points.filter(point => point.data));
-  const earliest = points.length ? Math.min(...points.map(point => point.time)) : now;
-  const from = Math.max(cutoff, Math.min(earliest, now-60000));
-  const xFor = t => left + Math.max(0,Math.min(1,(t-from)/(now-from)))*plotWidth;
-  const yFor = v => top+(1-(v-min)/(max-min))*plotHeight;
-  const decimals = max-min < 10 && metric.max === undefined ? 1 : 0;
-  ctx.textAlign='right'; ctx.textBaseline='middle';
-  const steps = metric.max === 1 ? 1 : 3;
-  for (let i=0;i<=steps;i++) {
-    const value = min+(max-min)*i/steps, y=yFor(value);
-    ctx.beginPath(); ctx.moveTo(left,y); ctx.lineTo(width-right,y); ctx.stroke();
-    ctx.fillText(value.toFixed(decimals),left-6,y);
+
+  const {min, max, step} = chartBounds(metric, values);
+  const yFor = v => bottom - (v - min) / (max - min) * (bottom - top);
+  for (let tick = min; tick <= max; tick += step) {
+    const y = yFor(tick);
+    ctx.beginPath(); ctx.moveTo(LEFT, y); ctx.lineTo(right, y); ctx.stroke();
+    ctx.fillText(String(tick), LEFT - 7, y);
   }
-  // Shared thresholds use amber lines. If rooms differ, room-colored lines
-  // and the note below the chart identify which configuration each line uses.
-  ctx.save(); ctx.setLineDash([4,4]); ctx.lineWidth=1;
-  for (const group of groups) {
-    ctx.strokeStyle = groups.length === 1 ? '#b88842' : group.rooms[0].color;
-    for (const threshold of group.values) {
-      const y = yFor(threshold);
-      ctx.beginPath(); ctx.moveTo(left,y); ctx.lineTo(width-right,y); ctx.stroke();
+  if (metric.key === 'co2') {
+    const groups = thresholdGroups(series);
+    thresholdNote.textContent = groups.length ? 'LED thresholds (ppm) · ' + groups.map(group =>
+      (groups.length > 1 ? group.rooms.map(room => room.label).join(', ') + ': ' : '') +
+      group.values.join(' / ')).join(' · ') : '';
+    ctx.save();
+    ctx.setLineDash([5,4]);
+    for (const group of groups) {
+      ctx.strokeStyle = groups.length === 1 ? '#af7929' : group.rooms[0].color;
+      for (const threshold of group.values) {
+        if (threshold < min || threshold > max) continue;
+        const y = yFor(threshold);
+        ctx.beginPath(); ctx.moveTo(LEFT,y); ctx.lineTo(right,y); ctx.stroke();
+      }
     }
+    ctx.restore();
   }
-  ctx.restore();
-  ctx.textBaseline='alphabetic'; ctx.textAlign='left'; ctx.fillText(clock(from),left,height-3);
-  ctx.textAlign='right'; ctx.fillText(clock(now),width-right,height-3);
-  for (const entry of series) {
-    ctx.strokeStyle=entry.room.color; ctx.lineWidth=2.1; ctx.beginPath(); let active=false, last=null;
-    for (const point of entry.points) {
+
+  for (const {room, points} of series) {
+    ctx.strokeStyle = ctx.fillStyle = room.color;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = ctx.lineCap = 'round';
+    ctx.beginPath();
+    let last = null;
+    for (const point of points) {
       const value = metricValue(point.data, metric);
-      if (value === null) { active=false; continue; }
-      const x=xFor(point.time), y=yFor(value);
-      if (!active) {ctx.moveTo(x,y);active=true;} else if (metric.max === 1) {ctx.lineTo(x,yFor(last));ctx.lineTo(x,y);} else ctx.lineTo(x,y);
-      last=value;
+      if (value === null) { last = null; continue; }
+      const x = xFor(point.time), y = yFor(value);
+      if (!last || point.time - last.time > INTERVAL * 2) {
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y);
+      } else ctx.lineTo(x, y);
+      last = {x, y, time:point.time};
     }
     ctx.stroke();
-    const latest = entry.points[entry.points.length-1];
-    const value = metricValue(latest?.data, metric);
-    if (value !== null) {
-      ctx.fillStyle=entry.room.color;
-      ctx.beginPath(); ctx.arc(xFor(latest.time),yFor(value),2.5,0,2*Math.PI); ctx.fill();
+    if (last) {
+      ctx.beginPath(); ctx.arc(last.x, last.y, 3.5, 0, 2*Math.PI); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
     }
   }
-  const hoverX = plots[metric.key].hoverX;
-  if (hoverX !== null && hoverX >= left && hoverX <= width-right) {
-    const time = from + (hoverX-left)/plotWidth*(now-from);
-    tooltip.textContent = hoverText(series,time,metric); tooltip.hidden = false;
-    ctx.save(); ctx.strokeStyle='#506677'; ctx.lineWidth=1; ctx.setLineDash([3,3]);
-    ctx.beginPath(); ctx.moveTo(hoverX,top); ctx.lineTo(hoverX,top+plotHeight); ctx.stroke(); ctx.restore();
-  } else tooltip.hidden = true;
 }
 setup();

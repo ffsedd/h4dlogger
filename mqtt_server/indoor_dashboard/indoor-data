@@ -2,7 +2,7 @@
 # Fixed destinations only: no user-supplied hostnames or paths.
 config=${H4DLOGGER_DEVICES_FILE:-/etc/h4dlogger-devices.conf}
 case "${QUERY_STRING:-}" in
-  room=playroom|room=bedroom|room=kitchen) ;;
+  room=playroom|room=bedroom|room=kitchen|room=ktemp) ;;
   *) printf 'Status: 400 Bad Request\r\nContent-Type: application/json\r\nCache-Control: no-store\r\n\r\n{"error":"unknown room"}\n'; exit 0 ;;
 esac
 if [ ! -r "$config" ]; then
@@ -14,6 +14,7 @@ fi
 case "$QUERY_STRING" in
   room=playroom) address=${IP_playroom:-} ;;
   room=bedroom)  address=${IP_bedroom:-} ;;
+  room=ktemp)    address=${IP_ktemp:-} ;;
   room=kitchen)  address=${IP_kitchen:-} ;;
 esac
 case "$address" in

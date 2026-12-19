@@ -12,7 +12,8 @@ class TemperatureSettingsService {
       : settings_(settings), save_(save) {}
 
   bool adjust(HeatingActivity activity, int steps, uint32_t now) {
-    if (!settings_.adjust(activity, steps)) return false;
+    // Each encoder step is 1 °C. Stored settings use tenths of a degree.
+    if (!settings_.adjust(activity, steps * 10)) return false;
     dirty_ = true;
     changed_at_ = now;
     return true;

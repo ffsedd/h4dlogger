@@ -88,11 +88,22 @@ uv run dlogger --device kitchen bedroom --days 30
 uv run dlogger --log-dir ./logs --device kitchen
 ```
 
+The loader reads daily `.log` files and [monthly gzip archives](mqtt_server/README.md#monthly-archives)
+together. Device and date filters apply to both formats. Gzip files stay
+compressed in the local cache.
+
 By default `dlogger` mounts the router logs over SSHFS. An explicit `--log-dir`
 reads local files directly. Without filters all available devices and dates
 are included. Each day is a rolling 24-hour period. The analysis keeps UTC
 timestamps and separate columns for each device, sensor and metric. Plots
 use local time and dashed lines for gradients.
+
+Week-long plots keep five-minute resolution. Longer plots automatically
+choose a bin size for roughly 2,000 points per series. The title shows the
+interval. Lines show bin means except for heap (minimum) and uptime (last).
+Shading shows the range of temperature, humidity and CO₂ readings in each
+bin. Empty bins leave gaps. Zooming keeps the chosen interval, so use
+`--days 7` for full detail on the past week. Stored logs remain unchanged.
 
 For the default router log directory, the loader keeps local copies under
 `~/.cache/h4dlogger/logs` (or `$XDG_CACHE_HOME/h4dlogger/logs`). It checks

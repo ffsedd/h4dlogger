@@ -32,3 +32,26 @@ sensor values. Zero is a valid measurement.
 The OpenWrt service runs `log_mqtt.sh` with BusyBox awk. View recent values
 at `/cgi-bin/mqtt_web.sh`. The [live dashboard](indoor_dashboard/README.md)
 polls devices directly.
+
+## Monthly archives
+
+Run `/bin/sh /mnt/data/archive_logs.sh` on the router. It processes completed
+months in `/mnt/data/logs` using the router clock. An optional first argument
+selects a different log directory. The monthly cron entry is
+
+```cron
+15 3 1 * * /bin/sh /mnt/data/archive_logs.sh
+```
+
+For each device, the script combines daily logs in filename order into
+`device_YYYY-MM.csv.gz`. It appends late records to an existing month's
+contents. It verifies the decompressed bytes, publishes the archive by
+rename, syncs storage, then compares each daily file to its snapshot before
+deleting it. Current and future months remain daily. Allow room for several
+uncompressed copies of the largest device-month while the script runs.
+
+The script stops on error. If `.archive-work` exists, check whether a run is
+active before intervening. After interruption, preserve the directory and
+compare its contents, especially `original`, with the daily logs and archive.
+Recover any missing records and check for overlap before moving the work
+directory aside and rerunning. The Python loader removes exact duplicate rows.

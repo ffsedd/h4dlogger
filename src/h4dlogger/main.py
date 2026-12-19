@@ -33,7 +33,7 @@ def main(args: argparse.Namespace) -> None:
         cache_home = os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
         cache_dir = Path(cache_home) / "h4dlogger" / "logs"
 
-    paths = list(log_dir.glob("*.log"))
+    paths = [p for p in log_dir.iterdir() if p.name.endswith((".log", ".csv.gz"))]
     print(f"found {len(paths)} log files")
 
     end = int(time.time()) if args.days else None

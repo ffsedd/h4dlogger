@@ -1,10 +1,10 @@
 # Indoor live dashboard for OpenWrt
 
-A browser-only dashboard for the three indoor loggers. OpenWrt serves the page and proxies each `/data` request through a small CGI script. No database, background service, external chart library or package installation is required when `uhttpd` and `uclient-fetch` are present. Samples are held in browser memory for at most one hour and are lost when the page closes or reloads.
+A browser-only dashboard for the three IndoorAQ loggers and the Ktemp thermostat. Ktemp contributes temperature, humidity, PIR and radar motion, Wi-Fi signal, CPU temperature and free heap. OpenWrt serves the page and proxies each `/data` request through a small CGI script. No database, background service, external chart library or package installation is required when `uhttpd` and `uclient-fetch` are present. Samples are held in browser memory for at most one hour and are lost when the page closes or reloads.
 
 ## Configure
 
-The source of truth for device IPs is `firmware/indooraq/devices.conf`. The firmware Makefile reads that file directly. After editing an IP, run `make sync-devices` from `firmware/indooraq` to copy the list to `/etc/h4dlogger-devices.conf` on OpenWrt. The dashboard's proxy reads that installed copy on every request. Set `ROUTER=root@hostname` when needed. The expected dashboard device IDs and display colors are in `dashboard.js`; adding a room requires updating the dashboard as well. The endpoint accepts only the three known IDs, never an arbitrary URL. It times out when a logger is unreachable, so other rooms can continue updating. The page rejects a response if its `device` does not match the requested room.
+IndoorAQ addresses come from `firmware/indooraq/devices.conf`. The sync script also reads only `IP_ktemp` from `firmware/karmapt/devices.conf`. The firmware Makefile reads that file directly. After editing an IP, run `make sync-devices` from `firmware/indooraq` to copy the list to `/etc/h4dlogger-devices.conf` on OpenWrt. The dashboard's proxy reads that installed copy on every request. Set `ROUTER=root@hostname` when needed. The expected dashboard device IDs and display colors are in `dashboard.js`; adding a room requires updating the dashboard as well. The endpoint accepts only the four known IDs, never an arbitrary URL. It times out when a logger is unreachable, so other rooms can continue updating. The page rejects a response if its `device` does not match the requested room.
 
 ## Install
 
