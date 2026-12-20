@@ -10,13 +10,13 @@ const supports = (room, key) => key === 'heating' ? room.id === 'ktemp' : !room.
 const METRICS = [
   {key:'co2', label:'Carbon dioxide', unit:'ppm', span:400},
   {key:'temp', label:'Temperature', unit:'°C', span:2},
-  {key:'heating', label:'KarmaPT heating', unit:'°C', span:1},
   {key:'hum', label:'Relative humidity', unit:'%', span:6},
   {key:'abs_hum', label:'Absolute humidity', unit:'g/m³', span:2},
   {key:'pres', label:'Pressure', unit:'hPa', span:6},
   {key:'lux', label:'Light', unit:'lx', span:10},
   {key:'pir_motion', label:'PIR motion', unit:'Activity', min:0, max:1},
   {key:'radar_motion', label:'Radar motion', unit:'Activity', min:0, max:1},
+  {key:'heating', label:'KarmaPT heating', unit:'°C', span:1},
   {key:'wifi_rssi', label:'Wi-Fi signal', unit:'dBm', span:10},
   {key:'cpu_temp', label:'CPU temperature', unit:'°C', span:4},
   {key:'heap', label:'Free heap', unit:'KiB', value:v=>v/1024}
@@ -71,6 +71,90 @@ function heatingSample(data) {
     relay: data.shelly_ok && typeof data.shelly_relay === 'boolean' ? (data.shelly_relay ? 'on' : 'off') : null,
     mode
   };
+}
+
+// Keep chart fields only. Device addresses and network details stay out of storage.
+function chartData(data) {
+  const sample = {};
+  for (const {key} of METRICS) if (key in data) sample[key] = data[key];
+  sample.pir_motion ??= data.am312_motion;
+  sample.radar_motion ??= data.ld1020_motion;
+  return sample;
+}
+
+let historyDB, historyLoading = true;
+function showHistory() {
+  const oldest = Math.min(...ROOMS.map(r => state[r.id].history[0]?.time ?? Infinity));
+  const minutes = Math.max(0, Math.floor((Date.now() - oldest) / 60000));
+  const span = oldest === Infinity ? 'No history' : `History span: ${Math.floor(minutes/60)} h ${minutes%60} min`;
+  const status = historyLoading ? 'Loading…' : historyDB ? 'Saved in this browser' : 'Memory only · Storage unavailable';
+  document.getElementById('history-status').textContent = span + ' · ' + status;
+  document.getElementById('clear-history').disabled = historyLoading || oldest === Infinity;
+}
+
+function storageFailed() {
+  historyDB?.close();
+  historyDB = null;
+  historyLoading = false;
+  showHistory();
+}
+
+function saveHistory(rows) {
+  if (!historyDB) return;
+  try {
+    const tx = historyDB.transaction('samples', 'readwrite');
+    const store = tx.objectStore('samples');
+    tx.onabort = storageFailed;
+    if (rows === null) store.clear();
+    else {
+      store.delete(IDBKeyRange.upperBound([Date.now() - MAX_HISTORY], true));
+      for (const row of rows) store.put(row);
+    }
+  } catch { storageFailed(); }
+}
+
+function restoreHistory() {
+  const started = Date.now();
+  try {
+    const request = indexedDB.open('h4d-indoor', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('samples', {keyPath:['time','room']});
+    request.onerror = request.onblocked = storageFailed;
+    request.onsuccess = () => {
+      const db = request.result;
+      if (!historyLoading) { db.close(); return; }
+      historyDB = db;
+      db.onversionchange = storageFailed;
+      const tx = db.transaction('samples', 'readonly');
+      tx.onabort = storageFailed;
+      const range = IDBKeyRange.bound([started - MAX_HISTORY], [started], false, true);
+      const read = tx.objectStore('samples').getAll(range);
+      read.onsuccess = () => {
+        if (!historyLoading) return;
+        // Live polling starts immediately. Merge and save polls received during the read.
+        const pending = [];
+        for (const {id} of ROOMS) {
+          const current = state[id];
+          for (const point of current.history) pending.push({room:id, ...point});
+          current.history = read.result.filter(row => row.room === id).concat(current.history);
+        }
+        historyLoading = false;
+        saveHistory(pending);
+        showHistory();
+        drawAll();
+      };
+    };
+  } catch { storageFailed(); }
+}
+
+function clearHistory() {
+  const message = historyDB ? 'Clear chart history in this browser? Router logs will be kept.'
+    : 'Clear in-memory charts? Browser storage is unavailable, so saved history cannot be removed.';
+  if (!window.confirm(message)) return;
+  for (const {id} of ROOMS) state[id].history = [];
+  saveHistory(null);
+  selectedTime = null;
+  showHistory();
+  drawAll();
 }
 
 function setup() {
@@ -161,6 +245,8 @@ function setup() {
   document.getElementById('range').addEventListener('change', () => { selectedTime = null; drawAll(); });
   document.getElementById('live').addEventListener('click', () => selectTime(null));
   window.addEventListener('resize', drawAll);
+  document.getElementById('clear-history').addEventListener('click', clearHistory);
+  restoreHistory();
   drawAll();
   pollAll();
   setInterval(pollAll, INTERVAL);
@@ -228,7 +314,7 @@ async function poll(room) {
     data.abs_hum = absoluteHumidity(data);
     if (room.id === 'ktemp') data.heating = heatingSample(data);
     current.data = data; current.lastSeen = now; current.online = true;
-    current.history.push({time:now, data});
+    current.history.push({time:now, data:chartData(data)});
   } catch (_) {
     current.online = false;
     current.history.push({time:Date.now(), data:null});
@@ -236,6 +322,8 @@ async function poll(room) {
     clearTimeout(timeout);
     const cutoff = Date.now() - MAX_HISTORY;
     current.history = current.history.filter(point => point.time >= cutoff);
+    if (!historyLoading) saveHistory([{room:room.id, ...current.history.at(-1)}]);
+    showHistory();
     current.pending = false;
     updateCard(room); drawAll();
   }

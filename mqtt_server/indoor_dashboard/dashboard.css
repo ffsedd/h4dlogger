@@ -83,3 +83,6 @@ footer { border-top: 1px solid #ccd8e2; margin-top: 22px; padding-top: 12px; col
 }
 .chart-card.heating { grid-column: 1 / -1; }
 .chart-card.heating canvas { height: clamp(310px, 40vh, 410px); }
+.history-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: #435c6b; font-size: .8125rem; margin-bottom: 8px; }
+#clear-history { background: transparent; border: 0; color: #184760; text-decoration: underline; padding: 4px; cursor: pointer; font: inherit; }
+#clear-history:disabled { color: #71818b; cursor: default; }

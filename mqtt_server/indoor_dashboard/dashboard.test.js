@@ -80,10 +80,63 @@ assert.deepEqual(path.slice(2,5), [['line',10000,25],['line',10000,22],['move',3
 const html = fs.readFileSync(__dirname + '/index.html', 'utf8');
 assert.equal(MAX_HISTORY, 48 * 3600000);
 for (const hours of [2,4,6,12,24,48])
-  assert.ok(html.includes(`<option value="${hours * 3600000}">${hours} hours</option>`));
+  assert.ok(html.includes(`<option value="${hours * 3600000}"${hours === 24 ? ' selected' : ''}>${hours} hours</option>`));
 const longHistory = Array.from({length:MAX_HISTORY / 10000 + 1},
   (_,i) => ({time:i*10000, data:{temp:i, pir_motion:1}}));
 assert.equal(nearestSample(longHistory, MAX_HISTORY, temp).time, MAX_HISTORY);
 assert.equal(nearestSample(longHistory, 5000, temp).time, 0);
 assert.equal(nearestSample(longHistory, -1, byKey('pir_motion')), null);
 assert.equal(heatingAt([], 0), null);
+
+// Simulate an asynchronous storage read while a fresh poll arrives.
+const now = 3 * MAX_HISTORY;
+const ui = {'history-status':{}, 'clear-history':{}};
+const open = {}, read = {};
+let confirmed = false;
+let rows = [
+  {room:'ktemp', time:now - MAX_HISTORY - 1, data:{temp:19}},
+  {room:'ktemp', time:now - MAX_HISTORY, data:{temp:20}},
+  {room:'ktemp', time:now - 10000, data:null},
+  {room:'kitchen', time:now - 5000, data:{temp:21}}
+];
+const store = {
+  getAll([from,to]) {
+    read.result = rows.filter(r => r.time >= from && r.time < to);
+    return read;
+  },
+  delete(cutoff) { rows = rows.filter(r => r.time >= cutoff); },
+  put(row) { rows.push(row); },
+  clear() { rows = []; }
+};
+const browser = {
+  Date:{now:()=>now}, document:{getElementById:id=>ui[id]}, window:{confirm:()=>confirmed},
+  requestAnimationFrame:()=>1, indexedDB:{open:()=>open},
+  IDBKeyRange:{bound:([a],[b])=>[a,b], upperBound:([end])=>end}
+};
+const cache = vm.runInNewContext(source.replace(/setup\(\);\s*$/,
+  '({state, chartData, restoreHistory, clearHistory, saveHistory})'), browser);
+cache.restoreHistory();
+open.result = {transaction:()=>({objectStore:()=>store}), close(){}};
+open.onsuccess();
+const data = cache.chartData({temp:23, heating:heat, ld1020_motion:1, ssid:'private'});
+assert.equal(data.ssid, undefined);
+assert.equal(data.heating, heat);
+assert.equal(data.radar_motion, 1);
+cache.state.ktemp.history.push({time:now, data});
+read.onsuccess();
+assert.deepEqual(Array.from(cache.state.ktemp.history, p=>p.data?.temp), [20,undefined,23]);
+assert.equal(cache.state.kitchen.history.length, 1);
+assert.equal(rows.length, 4);
+assert.equal(rows[0].time, now - MAX_HISTORY);
+assert.equal(rows[3].data.temp, 23);
+assert.match(ui['history-status'].textContent, /48 h/);
+cache.clearHistory();
+assert.equal(rows.length, 4);
+confirmed = true;
+cache.clearHistory();
+assert.equal(rows.length, 0);
+assert.equal(cache.state.ktemp.history.length, 0);
+assert.equal(cache.state.kitchen.history.length, 0);
+delete browser.indexedDB;
+cache.restoreHistory();
+assert.match(ui['history-status'].textContent, /Memory only/);
