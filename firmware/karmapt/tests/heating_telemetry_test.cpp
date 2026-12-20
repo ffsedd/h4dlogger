@@ -6,10 +6,10 @@ int main()
   using A = HeatingActivity;
   using D = TemperatureDemand;
   TemperatureSettings settings;
-  assert(settings.set(235, 190));
+  assert(settings.set(240, 190));
   ShellyStatus shelly{true, true, false, D::permit};
   const auto active = heating_telemetry(settings, A::active, D::permit, shelly);
-  assert(active.preset_tenths == 235 && active.available && active.relay == 0);
+  assert(active.preset_tenths == 240 && active.available && active.relay == 0);
   assert(active == heating_telemetry(settings, A::active, D::permit, shelly));
 
   // A changed request may not yet have been accepted by the Shelly.

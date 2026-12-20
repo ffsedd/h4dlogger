@@ -6,7 +6,7 @@
 class TemperatureSettings
 {
 public:
-  static bool valid(int value) { return value >= 50 && value <= 350; }
+  static bool valid(int value) { return value >= 50 && value <= 350 && value % 10 == 0; }
   bool set(int active, int idle)
   {
     if (!valid(active) || !valid(idle)) return false;
@@ -16,6 +16,7 @@ public:
   }
   bool adjust(HeatingActivity activity, int steps)
   {
+    if (steps % 10 != 0) return false;
     int &value = activity == HeatingActivity::active ? active_ : idle_;
     int next = value + steps;
     if (next < 50) next = 50;

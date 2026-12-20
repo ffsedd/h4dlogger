@@ -3,6 +3,12 @@
 
 namespace {
 constexpr uint8_t format_version = 2;
+
+bool load_limits(TemperatureSettings &settings, int active, int idle)
+{
+  if (active < 50 || active > 350 || idle < 50 || idle > 350) return false;
+  return settings.set(((active + 5) / 10) * 10, ((idle + 5) / 10) * 10);
+}
 }
 
 bool load_temperature_settings(TemperatureSettings &settings)
@@ -14,9 +20,9 @@ bool load_temperature_settings(TemperatureSettings &settings)
   esp_err_t result = nvs_get_blob(handle, "limits", data, &size);
   nvs_close(handle);
   if (result != ESP_OK) return false;
-  if (size == 3 && data[0] == 1) return settings.set(data[1] * 5, data[2] * 5);
+  if (size == 3 && data[0] == 1) return load_limits(settings, data[1] * 5, data[2] * 5);
   if (size != sizeof(data) || data[0] != format_version) return false;
-  return settings.set(data[1] | (data[2] << 8), data[3] | (data[4] << 8));
+  return load_limits(settings, data[1] | (data[2] << 8), data[3] | (data[4] << 8));
 }
 
 bool save_temperature_settings(const TemperatureSettings &settings)

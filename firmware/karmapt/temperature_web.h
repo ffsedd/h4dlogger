@@ -1,7 +1,7 @@
 #pragma once
 #include "temperature_settings.h"
 
-// Accept decimal Celsius values in the supported tenth-degree increments.
+// Accept whole degrees, including a trailing .0 for existing clients.
 inline bool parse_temperature_limit(const char *text, int &tenths) {
   if (!text || *text < '0' || *text > '9') return false;
   int whole = 0;

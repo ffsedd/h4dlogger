@@ -187,8 +187,7 @@ backfilled. A partial publish triggers another snapshot on the next sample.
 Connect encoder A to GPIO4, B to GPIO7 and its push button to GPIO10, with the
 other contacts to ground. The firmware enables internal pull-ups. Press the
 button to select active or idle. The OLED marks idle with `I`. Each encoder
-step changes the selected preset by 1 °C at any speed. Fractional presets
-keep their decimal part until they reach the 5–35 °C limits. The
+step changes the selected preset by 1 °C at any speed, within the 5–35 °C limits. The
 permit threshold remains 0.5 °C lower. The OLED returns to the reading after
 five seconds; sensor errors take priority. Changes are saved after five seconds
 without an adjustment, and save failures are logged and retried. GPIO10 and the
@@ -220,11 +219,13 @@ and recovery behavior still require end-to-end testing.
 ## Wi-Fi temperature presets
 
 The device dashboard includes controls for the active and idle temperature limits.
-Both accept 5–35 °C in 0.1 °C steps. Changes are saved before they take effect.
+Both accept 5–35 °C in 1 °C steps. Changes are saved before they take effect.
+Previously saved fractional presets are rounded to the nearest whole degree on
+load, with half degrees rounded up. The stored format is unchanged.
 The existing `/data` endpoint reports the current limits. `GET /presets` returns
 `{"active":25.0,"idle":22.0}` (values reflect the device settings);
 `POST /presets` accepts form-encoded `active` and `idle` values together, for
-example `active=24.5&idle=20`. Invalid input returns HTTP 400, and a storage
+example `active=24&idle=20`. Invalid input returns HTTP 400, and a storage
 failure returns HTTP 500 without changing the running settings. The endpoint
 has no authentication.
 

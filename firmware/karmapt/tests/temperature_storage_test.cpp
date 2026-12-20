@@ -21,22 +21,29 @@ int main() {
   TemperatureSettings defaults;
   assert(!load_temperature_settings(defaults));
   assert(defaults.inhibit(HeatingActivity::active) == 25.0f);
-  assert(defaults.set(241, 350));
+  assert(defaults.set(240, 350));
   assert(save_temperature_settings(defaults));
   TemperatureSettings restored;
   assert(load_temperature_settings(restored));
-  assert(restored.inhibit(HeatingActivity::active) == 24.1f);
+  assert(restored.inhibit(HeatingActivity::active) == 24.0f);
   assert(restored.inhibit(HeatingActivity::idle) == 35.0f);
-  // Legacy half-degree values migrate without changing their meaning.
+  // Both storage formats round valid fractions to the nearest whole degree.
+  bytes[1] = 244; bytes[2] = 0; bytes[3] = 245; bytes[4] = 0;
+  assert(load_temperature_settings(restored));
+  assert(restored.tenths(HeatingActivity::active) == 240);
+  assert(restored.tenths(HeatingActivity::idle) == 250);
   stored_size = 3; bytes[0] = 1; bytes[1] = 48; bytes[2] = 40;
   assert(load_temperature_settings(restored));
   assert(restored.tenths(HeatingActivity::active) == 240);
   assert(restored.tenths(HeatingActivity::idle) == 200);
+  bytes[1] = 49;
+  assert(load_temperature_settings(restored));
+  assert(restored.tenths(HeatingActivity::active) == 250);
   bytes[1] = 9;
   assert(!load_temperature_settings(restored));
   bytes[0] = 3;
   assert(!load_temperature_settings(restored));
-  assert(restored.tenths(HeatingActivity::active) == 240);
+  assert(restored.tenths(HeatingActivity::active) == 250);
   stored_size = 5; bytes[0] = 2; bytes[1] = 95; bytes[2] = 1;
   assert(!load_temperature_settings(restored)); // 351 is out of range
   fail_commit = true;

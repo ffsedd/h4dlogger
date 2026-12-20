@@ -46,8 +46,8 @@ canvas { width:100%; }
 <div class="card">
   <b>Temperature presets</b>
   <form id="presets-form">
-    <label>Active <input name="active" type="number" min="5" max="35" step="0.1" required> °C</label>
-    <label>Idle <input name="idle" type="number" min="5" max="35" step="0.1" required> °C</label>
+  <label>Active <input name="active" type="number" min="5" max="35" step="1" required> °C</label>
+  <label>Idle <input name="idle" type="number" min="5" max="35" step="1" required> °C</label>
     <button type="submit">Save presets</button>
   </form>
   <div id="presets-status" role="status"></div>
@@ -295,7 +295,7 @@ update();
         if (server.args() != 2 || !server.hasArg("active") || !server.hasArg("idle") ||
             !parse_temperature_limit(server.arg("active").c_str(), active) ||
             !parse_temperature_limit(server.arg("idle").c_str(), idle)) {
-            server.send(400, "text/plain", "Provide active and idle in 0.1 C steps from 5 to 35.");
+            server.send(400, "text/plain", "Provide active and idle in 1 C steps from 5 to 35.");
             return;
         }
         const SettingsUpdate result = temperatureSettingsService.set_and_save(active, idle);
