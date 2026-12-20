@@ -21,14 +21,15 @@ const METRICS = [
   {key:'cpu_temp', label:'CPU temperature', unit:'°C', span:4},
   {key:'heap', label:'Free heap', unit:'KiB', value:v=>v/1024}
 ];
-const DEFAULT_HIDDEN_CHARTS = new Set(['pres','lux','radar_motion','wifi_rssi','cpu_temp','heap']);
+const DEFAULT_HIDDEN_CHARTS = new Set(['pres','lux','wifi_rssi','cpu_temp','heap']);
 const INTERVAL = 10000;
-const MAX_HISTORY = 60 * 60 * 1000;
+const MAX_HISTORY = 48 * 60 * 60 * 1000;
 const state = Object.fromEntries(ROOMS.map(room => [room.id, {history:[], data:null, lastSeen:null, online:false, pending:false, visible:true, address:null}]));
 const cards = {};
 const plots = {};
 const format = (value, digits=0) => typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : '—';
 const clock = new Intl.DateTimeFormat([], {hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
+const dayClock = new Intl.DateTimeFormat([], {weekday:'short', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
 const preciseClock = new Intl.DateTimeFormat([], {hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'});
 const LEFT = 54, RIGHT = 14;
 let timeline, selectedTime = null, frame;
@@ -289,17 +290,27 @@ function thresholdGroups(series) {
   }
   return groups;
 }
+// Find the first poll after the cursor without scanning two days of samples.
+function afterTime(points, time) {
+  let lo = 0, hi = points.length;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (points[mid].time <= time) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 // The closest recorded sample is shown only within one polling interval. Failed
 // polls remain gaps, rather than borrowing a reading from an earlier time.
 function nearestSample(points, time, metric) {
-  let nearest = null, distance = Infinity;
-  for (const point of points) {
-    // Motion lanes show the state at the start of each interval.
-    if (metric.max === 1 && point.time > time) break;
-    const d = Math.abs(point.time-time);
-    if (d < distance) { nearest = point; distance = d; }
-  }
-  if (!nearest || distance > INTERVAL * (metric.max === 1 ? 1.6 : 1)) return null;
+  const i = afterTime(points, time);
+  const next = points[i];
+  let nearest = points[i-1];
+  // Motion lanes only use observations at or before the cursor.
+  if (metric.max !== 1 && next && (!nearest || next.time - time < time - nearest.time))
+    nearest = next;
+  if (!nearest || Math.abs(nearest.time - time) > INTERVAL * (metric.max === 1 ? 1.6 : 1)) return null;
   const value = metricValue(nearest.data, metric);
   return value === null ? null : {time:nearest.time, value};
 }
@@ -319,7 +330,7 @@ function selectTime(time) {
     if (!cursor.hidden) {
       cursor.style.left = (LEFT + fraction * (canvas.clientWidth - LEFT - RIGHT)) + 'px';
       cursor.classList.toggle('flip', fraction > 0.65);
-      plot.timeLabel.textContent = preciseClock.format(time);
+      plot.timeLabel.textContent = (now - from >= 86400000 ? dayClock : preciseClock).format(time);
     }
     if (metric.key === 'heating') {
       const sample = time === null
@@ -347,12 +358,8 @@ function selectTime(time) {
 
 // Discrete states hold from their observation until the next poll or a gap.
 function heatingAt(points, time) {
-  for (let i = points.length - 1; i >= 0; --i) {
-    const point = points[i];
-    if (point.time <= time)
-      return time - point.time <= INTERVAL * 1.6 ? point.data?.heating ?? null : null;
-  }
-  return null;
+  const point = points[afterTime(points, time) - 1];
+  return point && time - point.time <= INTERVAL * 1.6 ? point.data?.heating ?? null : null;
 }
 
 function drawHeating(ctx, points, xFor, now, top, bottom, right) {
@@ -422,7 +429,8 @@ function drawChart(metric) {
   ctx.fillStyle = '#506677';
   ctx.strokeStyle = '#e0e8ee';
   const ticks = Math.max(2, Math.floor((right - LEFT) / 95));
-  const formatter = now - from < ticks * 60000 ? preciseClock : clock;
+  const formatter = now - from >= 86400000 ? dayClock :
+    now - from < ticks * 60000 ? preciseClock : clock;
   for (let i = 0; i <= ticks; i++) {
     const t = from + (now - from) * i / ticks, x = xFor(t);
     ctx.textAlign = i === 0 ? 'left' : i === ticks ? 'right' : 'center';

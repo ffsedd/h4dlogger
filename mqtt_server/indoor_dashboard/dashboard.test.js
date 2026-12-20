@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync(__dirname + '/dashboard.js', 'utf8');
-const {chartBounds, nearestSample, metricValue, absoluteHumidity, heatingSample, heatingAt, drawLine, METRICS, ROOMS, supports} =
-  vm.runInNewContext(source.replace(/setup\(\);\s*$/, '({chartBounds, nearestSample, metricValue, absoluteHumidity, heatingSample, heatingAt, drawLine, METRICS, ROOMS, supports})'));
+const {chartBounds, nearestSample, metricValue, absoluteHumidity, heatingSample, heatingAt, drawLine, MAX_HISTORY, METRICS, ROOMS, supports} =
+  vm.runInNewContext(source.replace(/setup\(\);\s*$/, '({chartBounds, nearestSample, metricValue, absoluteHumidity, heatingSample, heatingAt, drawLine, MAX_HISTORY, METRICS, ROOMS, supports})'));
 const byKey = key => METRICS.find(metric => metric.key === key);
 const temp = byKey('temp');
 const bounds = chartBounds(temp, [21.1, 21.3]);
@@ -76,3 +76,14 @@ const ctx = {setLineDash(){}, beginPath(){}, arc(){}, fill(){}, stroke(){},
   moveTo(x,y){ path.push(['move',x,y]); }, lineTo(x,y){ path.push(['line',x,y]); }};
 drawLine(ctx, history, t=>t, v=>v, 'black', d=>d?.heating.preset, true);
 assert.deepEqual(path.slice(2,5), [['line',10000,25],['line',10000,22],['move',30000,25]]);
+
+const html = fs.readFileSync(__dirname + '/index.html', 'utf8');
+assert.equal(MAX_HISTORY, 48 * 3600000);
+for (const hours of [2,4,6,12,24,48])
+  assert.ok(html.includes(`<option value="${hours * 3600000}">${hours} hours</option>`));
+const longHistory = Array.from({length:MAX_HISTORY / 10000 + 1},
+  (_,i) => ({time:i*10000, data:{temp:i, pir_motion:1}}));
+assert.equal(nearestSample(longHistory, MAX_HISTORY, temp).time, MAX_HISTORY);
+assert.equal(nearestSample(longHistory, 5000, temp).time, 0);
+assert.equal(nearestSample(longHistory, -1, byKey('pir_motion')), null);
+assert.equal(heatingAt([], 0), null);

@@ -1,6 +1,6 @@
 # Indoor live dashboard for OpenWrt
 
-A browser-only dashboard for the three IndoorAQ loggers and the Ktemp thermostat. Ktemp contributes temperature, relative humidity, PIR and radar motion, Wi-Fi signal, CPU temperature and free heap. OpenWrt serves the page and proxies each `/data` request through a small CGI script. No database, background service, external chart library or package installation is required when `uhttpd` and `uclient-fetch` are present. Samples are held in browser memory for at most one hour and are lost when the page closes or reloads.
+A browser-only dashboard for the three IndoorAQ loggers and the Ktemp thermostat. Ktemp contributes temperature, relative humidity, PIR and radar motion, Wi-Fi signal, CPU temperature and free heap. OpenWrt serves the page and proxies each `/data` request through a small CGI script. No database, background service, external chart library or package installation is required when `uhttpd` and `uclient-fetch` are present. Samples are held in browser memory for up to 48 hours and are lost when the page closes or reloads. The default range is one hour. Longer ranges show only the readings collected since the page opened.
 
 The KarmaPT heating chart uses the same ten-second live polls and cursor as
 the room charts. The solid line shows measured temperature and the dashed
