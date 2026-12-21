@@ -29,7 +29,7 @@ Python Analysis Tools (h4dlogger)
 
 ```
 .
-├── bin/                 # Local tools (arduino-cli)
+├── docs/archive/        # Completed firmware plans
 ├── firmware/            # ESP32 firmware and configuration
 ├── mqtt_server/         # MQTT logging scripts for server
 ├── scripts/             # Helper shell scripts
@@ -39,6 +39,9 @@ Python Analysis Tools (h4dlogger)
 ```
 
 ---
+
+The standalone Geiger and BPW34 projects now live in the esptoys repository
+under `firmware/geiger/` and `firmware/e32c3bpw34/`.
 
 ## Telemetry
 
@@ -56,7 +59,7 @@ See the [telemetry format](mqtt_server/README.md) for units and storage details.
 
 ## Components
 
-### ESP32 Firmware (`firmware/indooraq and firmware/karmapt`)
+### ESP32 firmware ([IndoorAQ](firmware/indooraq/) and [KarmaPT](firmware/karmapt/))
 - Auto-detects supported sensors
 - Publishes data via MQTT
 - Async web dashboard (fast and responsive)

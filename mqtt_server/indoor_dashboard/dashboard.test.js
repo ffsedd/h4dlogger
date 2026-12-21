@@ -30,7 +30,7 @@ assert.equal(nearestSample(points, 70000, temp), null);
 const ktemp = ROOMS.find(room => room.id === 'ktemp');
 assert.ok(ktemp);
 assert.equal(METRICS.filter(m => supports(ktemp, m.key)).map(m => m.key).join(','),
-  'temp,heating,hum,abs_hum,pir_motion,radar_motion,wifi_rssi,cpu_temp,heap');
+  'temp,hum,abs_hum,pir_motion,radar_motion,heating,wifi_rssi,cpu_temp,heap');
 assert.equal(metricValue({pir_motion:0}, byKey('pir_motion')), 0);
 assert.equal(metricValue({radar_motion:1}, byKey('radar_motion')), 1);
 assert.equal(metricValue({temp:null}, temp), null);

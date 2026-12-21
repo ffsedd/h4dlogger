@@ -20,7 +20,7 @@ checked. Preserve the copied scaffold and unrelated project files.
 
 - `indooraq.ino` and its modules provide the Arduino sketch scaffold; the existing
   Makefile selects `esp32:esp32:nologo_esp32c3_super_mini` and `indooraq.ino`.
-- The working Geiger project at `../geiger/` uses the same Arduino CLI board target.
+- The working Geiger project at `esptoys/firmware/geiger/` uses the same Arduino CLI board target.
   Its `oled_ui.cpp` uses U8g2's SSD1306 128 × 32 constructor with SCL GPIO6 and SDA
   GPIO5, and draws one reading at `(40, 30)`. It is a useful starting reference, not
   proof that every row of the 72 × 40 panel is addressed correctly.

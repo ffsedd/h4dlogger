@@ -1,74 +1,33 @@
-## ESP32 Firmware Setup
+# ESP32 firmware setup
 
-### 1. Add and edit WiFi secrets
-
-```bash
-cp firmware/esp32c3sm/wifi_secrets_example.h \
-   firmware/esp32c3sm/wifi_secrets.h
-
-nano firmware/esp32c3sm/wifi_secrets.h
-```
----
-
-## Install Arduino CLI
-```bash
-curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | sh
-sudo install -m 0755 bin/arduino-cli /usr/local/bin/arduino-cli
-
-# Platformio
-sudo apt install pipx
-pipx ensurepath
-pipx install platformio
-
-```
-
-Initialize configuration:
-```bash
-arduino-cli config init
-arduino-cli core update-index
-arduino-cli core install esp32:esp32
-arduino-cli core list
-```
-
-## Install ESP32 board and libraries
+From the repository root, enter `firmware/indooraq` or `firmware/karmapt`.
+Both sketches use the [shared build tools](arduino-tools/README.md).
+For a new checkout, create the local Wi-Fi configuration without overwriting
+an existing file.
 
 ```bash
-arduino-cli core install esp32:esp32
-arduino-cli lib install "AsyncTCP"
-arduino-cli lib install "ESP Async WebServer"
-arduino-cli lib install "PubSubClient"
-arduino-cli lib install "Adafruit SHT4x Library"
-arduino-cli lib install "Adafruit BMP280 Library"
-arduino-cli lib install "Adafruit TSL2591 Library"
-arduino-cli lib install "SparkFun SCD4x Arduino Library"
-arduino-cli lib install "hd44780" # LCD 1602
-```
----
-## Compile firmware
-```bash
-arduino-cli compile --fqbn esp32:esp32:nologo_esp32c3_super_mini --verbose firmware/esp32c3sm
-```
----
-## Upload firmware
-```bash
-PORT=/dev/ttyUSB0
-arduino-cli upload -p $PORT --fqbn esp32:esp32:nologo_esp32c3_super_mini firmware/esp32c3sm
-```
----
-## Monitor serial
-arduino-cli monitor -p /dev/ttyUSB0 -c baudrate=115200
-
-
-## Optional: Makefile 
-```bash
-make compile
-make upload # usb
-make upload-ota # wifi
+cp -n wifi_secrets_example.h wifi_secrets.h
 ```
 
+Edit `wifi_secrets.h` locally. Run `make setup` if you need to install
+Arduino CLI, the ESP32 core or the sketch libraries. Run `make devices` to
+list device IDs and `make help` to see the available targets.
 
+For example, compile IndoorAQ with `make compile ID=playroom` or KarmaPT
+with `make compile ID=ktemp` from the corresponding sketch directory.
+Use `make upload ID=playroom PORT=/dev/ttyACM0` for USB or
+`make ota ID=playroom` for Wi-Fi, substituting the correct device and port.
+Both commands deploy immediately.
 
-### HARDWARE
+## Hardware references
+
+- [Board pinouts](ESP32-pinout.md)
+- [Soldering notes](soldering.md)
+- [Archived IndoorAQ radar migration](../docs/archive/PLAN_LD1030.md)
+
+The OLED and Wi-Fi diagnostic sketches are in the esptoys repository under
+`firmware/board_test/` and `firmware/esp32testwifi/`. The motion diagnostic
+remains in [motion_diagnostic](motion_diagnostic/).
 
 ## BOARDs
 # ESP32 dev 
