@@ -178,7 +178,7 @@ static void update_encoder()
     selectedSetting = selectedSetting == HeatingActivity::active ? HeatingActivity::idle : HeatingActivity::active;
   if (event.steps) temperatureSettingsService.adjust(selectedSetting, event.steps, millis());
   if (event.pressed || event.steps)
-    show_oled_setting(selectedSetting, temperatureSettings.inhibit(selectedSetting));
+    show_oled_setting(selectedSetting, temperatureSettingsService.preview().inhibit(selectedSetting));
   if (!temperatureSettingsService.tick(millis()))
     Serial.println("[Temperature] Settings save failed; retrying");
   oled_ui_tick();

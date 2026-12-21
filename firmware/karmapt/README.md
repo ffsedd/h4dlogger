@@ -188,7 +188,10 @@ Connect encoder A to GPIO4, B to GPIO7 and its push button to GPIO10, with the
 other contacts to ground. The firmware enables internal pull-ups. Press the
 button to select active or idle. The OLED marks idle with `I`. Each encoder
 step changes the selected preset by 1 °C at any speed, within the 5–35 °C limits. The
-permit threshold remains 0.5 °C lower. The OLED returns to the reading after
+nominal permit threshold remains 0.5 °C lower. The OLED previews each change
+immediately. Heating control and telemetry use the previous presets until one
+second after the last adjustment. Web edits still apply immediately after a
+successful save. The OLED returns to the reading after
 five seconds; sensor errors take priority. Changes are saved after five seconds
 without an adjustment, and save failures are logged and retried. GPIO10 and the
 encoder still need hardware verification on this board.

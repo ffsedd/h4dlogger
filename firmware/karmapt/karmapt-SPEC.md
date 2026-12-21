@@ -102,9 +102,11 @@ pull-ups; its contacts connect to ground. Turning adjusts the selected inhibit
 limit from 5 to 35 °C. Each step changes it by 1 °C. Previously saved
 fractional values are rounded to the nearest degree when loaded, with half
 degrees rounded up. Web preset changes also use 1 °C increments. Pressing the button switches the
-selected setting between active and idle. The OLED temporarily displays `A` or
-`I` and the selected limit; it returns to the temperature display after five
-seconds. Sensor errors take display priority. Settings are stored together after
+selected setting between active and idle. The OLED previews the selected limit
+immediately, marking idle with `I`, and returns to the temperature display
+after five seconds. Control and telemetry apply the edited limits together
+one second after the last adjustment. A successful web save supersedes the
+preview immediately. Sensor errors take display priority. Settings are stored together after
 five seconds without a change; save failures are logged and retried. Missing or
 invalid stored data falls back to the defaults. GPIO10 and the encoder behavior
 still need verification on the installed board. The user reports that the encoder
